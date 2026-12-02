@@ -65,10 +65,8 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
-  const appUrl = self.registration.scope;
-
-  const targetUrl = new URL(event.notification.data?.url || appUrl, appUrl)
-    .href;
+  // رابط الصفحة الرئيسية الصحيح
+  const targetUrl = new URL("/index.html", self.location.origin).href;
 
   event.waitUntil(
     (async () => {
@@ -77,19 +75,27 @@ self.addEventListener("notificationclick", (event) => {
         includeUncontrolled: true,
       });
 
-      // البحث عن نافذة تطبيق التقرير نفسه
+      // إعادة استخدام نافذة الموقع إن كانت مفتوحة
       for (const client of clientList) {
-        if (client.url.startsWith(appUrl) && "focus" in client) {
-          const navigatedClient = await client.navigate(targetUrl);
+        if (new URL(client.url).origin !== self.location.origin) {
+          continue;
+        }
 
-          if (navigatedClient) {
-            await navigatedClient.focus();
-            return;
+        try {
+          if ("navigate" in client) {
+            const navigatedClient = await client.navigate(targetUrl);
+
+            if (navigatedClient && "focus" in navigatedClient) {
+              await navigatedClient.focus();
+              return;
+            }
           }
+        } catch (error) {
+          console.warn("Notification navigation failed:", error);
         }
       }
 
-      // إذا لم تكن نافذة التطبيق مفتوحة، افتحها
+      // فتح التقرير إذا لم تكن نافذة مناسبة مفتوحة
       await clients.openWindow(targetUrl);
     })(),
   );

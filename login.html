@@ -1378,10 +1378,12 @@
             <div class="field-icon">✉</div>
 
             <input
-              type="email"
+              type="text"
               id="email"
-              placeholder="البريد الإلكتروني"
-              autocomplete="email"
+              placeholder="اسم المستخدم أو البريد الإلكتروني"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
             />
           </div>
 
@@ -1557,7 +1559,14 @@
        ========================================================= */
 
       async function login() {
-        const email = document.getElementById("email").value.trim();
+        const identifier = document
+          .getElementById("email")
+          .value.trim()
+          .toLowerCase();
+
+        const email = identifier.includes("@")
+          ? identifier
+          : `${identifier}@etihad.local`;
 
         const password = document.getElementById("password").value;
 

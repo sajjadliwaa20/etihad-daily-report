@@ -12764,6 +12764,12 @@ body.dark-mode details summary {
   margin-right: 5px;
 }
 
+/* تكبير رقم مخزون السكر الخام فقط */
+#sugarInventoryMain {
+  font-size: 20px;
+  font-weight: 900;
+}
+
 .sugar-progress {
   height: 12px;
 
@@ -30420,33 +30426,55 @@ body:not(.dark-mode) .main-status-icon {
 
     justify-content: center;
   }
-
   .main-command-actions {
     display: grid;
-
-    grid-template-columns: repeat(2, 1fr);
-
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
     width: 100%;
+    align-items: stretch;
   }
 
   .main-command-action {
     width: 100%;
+    min-height: 58px;
+    height: auto;
+    padding: 10px 12px;
+    box-sizing: border-box;
 
-    height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    text-align: center;
+    line-height: 1.35;
+    font-size: 11px;
+    border-radius: 14px;
   }
 
-  .main-command-switch {
+  .main-command-action span {
+    display: block;
+    white-space: normal;
+  }
+
+  /* إذا ظهر عدد فردي من الأزرار، آخر زر يأخذ عرض كامل */
+  .main-command-actions > .main-command-action:last-child:nth-child(odd) {
     grid-column: 1 / -1;
+  }
+
+  /* زر تبديل المستخدم يبقى مميزاً لكن بدون كسر الترتيب */
+  .main-command-switch {
+    grid-column: auto;
   }
 
   .main-command-status {
     display: grid;
-
-    grid-template-columns: repeat(2, 1fr);
-
-    gap: 9px;
-
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
     padding: 10px;
+    margin-top: 14px;
+    align-items: stretch;
   }
 
   .main-status-divider {
@@ -30455,16 +30483,29 @@ body:not(.dark-mode) .main-status-icon {
 
   .main-status-item {
     min-width: 0;
+    min-height: 76px;
+    padding: 10px 12px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.04);
 
-    padding: 8px;
-
-    border-radius: 11px;
-
-    background: rgba(255, 255, 255, 0.035);
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
 
+  .main-status-item > div {
+    min-width: 0;
+  }
+
+  .main-status-item strong {
+    display: block;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+
+  /* اجعل نوع التقرير أيضاً داخل شبكة 2×2 بدل أن يكون بعرض كامل */
   .main-status-report {
-    grid-column: 1 / -1;
+    grid-column: auto;
   }
 
   .main-admin-summary {
@@ -30487,6 +30528,23 @@ body:not(.dark-mode) .main-status-icon {
     font-size: 7px;
   }
 
+  /* تحسين أزرار التحكم في الهواتف الصغيرة */
+  .main-command-actions {
+    gap: 8px;
+  }
+
+  .main-command-action {
+    min-height: 56px;
+    padding: 9px 10px;
+    font-size: 10.5px;
+  }
+
+  /* تحسين بطاقات الحالة */
+  .main-status-item {
+    min-height: 72px;
+    padding: 9px 10px;
+  }
+
   .main-status-item strong {
     font-size: 11px;
   }
@@ -30499,6 +30557,7 @@ body:not(.dark-mode) .main-status-icon {
     display: none;
   }
 }
+
 .cooker-donut .donut-progress {
   fill: none;
   stroke: #38d9a9;
