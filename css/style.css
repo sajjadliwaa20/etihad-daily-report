@@ -18345,13 +18345,14 @@ body.dark-mode details summary {
    ========================================================= */
 
 .plastic-main-table input {
-  width: 90px;
+  width: 112px;
+  min-width: 112px;
 
   box-sizing: border-box;
 
-  padding: 8px 7px;
+  padding: 10px 10px;
 
-  border-radius: 9px;
+  border-radius: 11px;
 
   border: 1px solid rgba(255, 255, 255, 0.1);
 
@@ -18360,6 +18361,9 @@ body.dark-mode details summary {
   color: inherit;
 
   text-align: center;
+
+  font-size: 15px;
+  font-weight: 700;
 
   transition:
     border-color 0.2s ease,

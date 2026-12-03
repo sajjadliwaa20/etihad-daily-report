@@ -1554,6 +1554,66 @@
         }
       }
 
+      /* =========================================
+   LOGIN HISTORY
+   ========================================= */
+
+      async function saveDailyReportLoginAudit(method) {
+        try {
+          const ua = navigator.userAgent || "";
+
+          let os = "unknown";
+
+          if (/iPhone|iPad|iPod/i.test(ua)) os = "iOS";
+          else if (/Android/i.test(ua)) os = "Android";
+          else if (/Windows NT/i.test(ua)) os = "Windows";
+          else if (/Mac OS X|Macintosh/i.test(ua)) os = "macOS";
+          else if (/CrOS/i.test(ua)) os = "ChromeOS";
+          else if (/Linux/i.test(ua)) os = "Linux";
+
+          let browser = "unknown";
+
+          if (/Edg\/|EdgA\/|EdgiOS\//i.test(ua)) {
+            browser = "Edge";
+          } else if (/SamsungBrowser\//i.test(ua)) {
+            browser = "Samsung Internet";
+          } else if (/OPR\/|Opera/i.test(ua)) {
+            browser = "Opera";
+          } else if (/FxiOS\/|Firefox\//i.test(ua)) {
+            browser = "Firefox";
+          } else if (/CriOS\/|Chrome\//i.test(ua)) {
+            browser = "Chrome";
+          } else if (/Safari\//i.test(ua)) {
+            browser = "Safari";
+          }
+
+          let device = "desktop";
+
+          if (
+            /iPad|Tablet/i.test(ua) ||
+            (/Android/i.test(ua) && !/Mobile/i.test(ua))
+          ) {
+            device = "tablet";
+          } else if (/iPhone|iPod|Mobile|Android/i.test(ua)) {
+            device = "mobile";
+          }
+
+          const { error } = await supabaseClient.rpc("record_login_event", {
+            p_method: method,
+            p_device_type: device,
+            p_os: os,
+            p_browser: browser,
+            p_user_agent: ua.slice(0, 512),
+          });
+
+          if (error) {
+            console.warn("LOGIN HISTORY ERROR:", error);
+          }
+        } catch (error) {
+          console.warn("LOGIN HISTORY FAILED:", error);
+        }
+      }
+
       /* =========================================================
        LOGIN
        ========================================================= */
@@ -1604,7 +1664,7 @@
 
             return;
           }
-
+          await saveDailyReportLoginAudit("password");
           /* حفظ آخر بريد إلكتروني */
 
           localStorage.setItem("lastEmail", email);
@@ -1680,6 +1740,7 @@
           if (data.user?.email) {
             localStorage.setItem("lastEmail", data.user.email);
           }
+          await saveDailyReportLoginAudit("passkey");
 
           showNotification("تم تسجيل الدخول بالبصمة بنجاح", "success");
 

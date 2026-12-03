@@ -497,7 +497,6 @@
   class="main-command-action"
   onclick="activateBiometricLogin()"
 >
-  👆
   <span>تفعيل الدخول بالبصمة أو الوجه</span>
 </button>
 
@@ -16315,6 +16314,7 @@ function recalculateAll() {
     updateOleinSalesTotal();
     updateFlourSalesTotal();
     updateFeedSalesTotal();
+    
 
     updateFlourStockTotal();
     updateOleinStockTotal();
@@ -16380,6 +16380,15 @@ function recalculateAll() {
      */
 
     updatePremixRate();
+
+       /* =========================================
+       خطوط مصنع اللدائن داخل تقرير الزيت
+       تحديث البطاقات بعد تحميل البيانات
+       وأيضاً عند أي تحديث لحظي
+    ========================================= */
+    if (typeof updatePlasticProductionDashboard === "function") {
+        updatePlasticProductionDashboard();
+    } 
 }
 
  
@@ -16533,6 +16542,7 @@ function updateShorteningSalesTotal() {
  function calcMillTotals() {
 
     let totalF1 = 0;
+    let totalGroundWheat = 0;
     let totalF3 = 0;
     let totalBran = 0;
     let grandTotal = 0;
@@ -16543,6 +16553,13 @@ function updateShorteningSalesTotal() {
        ===================================================== */
 
     for (let i = 1; i <= 6; i++) {
+
+      const wheat =
+  parseFloat(
+    document.getElementById(`line${i}_wheat_input`)?.value
+  ) || 0;
+
+totalGroundWheat += wheat;
 
         const f1 =
             parseFloat(
@@ -16570,7 +16587,6 @@ function updateShorteningSalesTotal() {
         const lineTotal =
             f1 + f3 + bran;
 
-
         const lineTotalElement =
             document.getElementById(`line${i}_total`);
 
@@ -16595,6 +16611,12 @@ if (cardTotalElement) {
         totalBran += bran;
         grandTotal += lineTotal;
     }
+const groundWheatTotal =
+  document.getElementById("flour_total_ground_wheat");
+
+if (groundWheatTotal) {
+  groundWheatTotal.value = totalGroundWheat.toFixed(2);
+}
 
 
     /* =====================================================
@@ -18736,7 +18758,7 @@ if (reportDate === getTodayLocalDate()) {
 
 }
 
-     if (factory === "plastic") {
+  if (factory === "oil") {
   updatePlasticProductionDashboard();
 }
 
