@@ -1802,6 +1802,15 @@ async function applyPermissions() {
 
   window.currentUserRole = role;
   window.currentUserSubsection = subsection;
+
+  // LOGIN HISTORY - ADMIN PERMISSION
+
+  const loginHistoryPanel = document.getElementById("loginHistoryPanel");
+
+  if (loginHistoryPanel) {
+    loginHistoryPanel.hidden = role !== "admin";
+  }
+
   // صلاحيات تحرير ملاحظات الجودة
   QUALITY_FACTORIES.forEach((factory) => {
     const notes = document.getElementById(factory + "_quality_notes");

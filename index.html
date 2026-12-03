@@ -681,7 +681,140 @@
             ></div>
 
 
-            <div class="admin-card">
+           
+<!-- =========================================
+     ADMIN LOGIN HISTORY
+========================================= -->
+
+<details
+  id="loginHistoryPanel"
+  class="dr-login-panel"
+  hidden
+>
+
+  <summary class="dr-login-summary">
+    <span class="dr-login-summary-title">
+      🕒 سجل دخول المستخدمين
+    </span>
+
+    <span class="dr-login-summary-hint">
+      عرض سجل الدخول
+    </span>
+
+    <span class="dr-login-chevron">⌄</span>
+  </summary>
+
+  <div class="dr-login-layout">
+
+    <!-- القائمة الجانبية -->
+    <nav class="dr-login-side">
+
+      <span class="dr-login-side-active">
+        🕒 سجل دخول المستخدمين
+      </span>
+
+      <a
+        id="drLoginUpdateLink"
+        class="dr-login-side-link"
+        href="#systemUpdateCard"
+      >
+        ⚙️ إدارة تحديثات النظام
+      </a>
+
+    </nav>
+
+    <!-- محتوى السجل -->
+    <div class="dr-login-content">
+
+      <form
+        id="drLoginFilters"
+        class="dr-login-filters"
+      >
+
+        <label class="dr-login-search">
+          <input
+            id="drLoginSearch"
+            type="search"
+            placeholder="بحث بالاسم أو Username"
+            autocomplete="off"
+          />
+        </label>
+
+        <label>
+          <input
+            id="drLoginDate"
+            type="date"
+            aria-label="تاريخ الدخول"
+          />
+        </label>
+
+        <label>
+          <select
+            id="drLoginDevice"
+            aria-label="نوع الجهاز"
+          >
+            <option value="">جميع الأجهزة</option>
+            <option value="desktop">Computer</option>
+            <option value="mobile">Mobile</option>
+            <option value="tablet">Tablet</option>
+          </select>
+        </label>
+
+        <button
+          id="drLoginRefresh"
+          type="submit"
+        >
+          ⟳ تحديث
+        </button>
+
+      </form>
+
+      <div class="dr-login-table-scroll">
+
+        <table class="dr-login-table">
+
+          <thead>
+            <tr>
+              <th>وقت الدخول</th>
+              <th>اسم الموظف</th>
+              <th>Username</th>
+              <th>طريقة الدخول</th>
+              <th>الجهاز</th>
+            </tr>
+          </thead>
+
+          <tbody id="drLoginRows"></tbody>
+
+        </table>
+
+      </div>
+
+      <div
+        id="drLoginMessage"
+        class="dr-login-message"
+        role="status"
+      >
+        افتح القسم لعرض السجلات.
+      </div>
+
+      <div class="dr-login-footer">
+        <button
+          id="drLoginMore"
+          type="button"
+          hidden
+        >
+          عرض المزيد ⌄
+        </button>
+      </div>
+
+    </div>
+
+  </div>
+
+</details>
+
+<!-- END ADMIN LOGIN HISTORY -->
+            <div id="systemUpdateCard" class="admin-card">
 
                 <h3>
                     🚀 إدارة تحديثات النظام
@@ -20610,7 +20743,8 @@ const value = field.value;
     <script src="js/jsinit.js"></script>
     <script src="js/jsupdate.js"></script>
     <script src="js/dashboard.js"></script>
-    <script src="js/archive.js"></script>  
+    <script src="js/archive.js"></script> 
+    <script src="js/login-history.js"></script> 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.3/dist/html2pdf.bundle.min.js"></script>
 
@@ -24079,7 +24213,6 @@ backgroundColor:
                                     Number.isFinite(max) &&
                                     Number.isFinite(min)
                                 ) {
-
                                     return [
                                         "",
                                         "نطاق الحمل: " +
@@ -24087,163 +24220,113 @@ backgroundColor:
                                             .toFixed(2) +
                                         " MW"
                                     ];
-
                                 }
-
-                                return [];
-
+                               return [];
                             }
-
                         }
-
                     }
-
                 },
-
-
                 scales: {
-
                     x: {
-
                         grid: {
                             display: false
                         },
-
                         border: {
                             display: false
                         },
-
                         ticks: {
-
                             color:
                                 "rgba(255,255,255,.42)",
-
                             font: {
                                 size: 9,
                                 weight: "600"
                             },
-
                             padding: 7
                         }
-
                     },
 
-
-                  y: {
+  y: {
 
     min: 0,
     max: 60,
-
     grid: {
         color:
             "rgba(255,255,255,.055)",
 
         drawBorder: false
     },
-
     border: {
         display: false
     },
-
     ticks: {
-
         stepSize: 10,
-
         color:
             "rgba(255,255,255,.35)",
 
         font: {
             size: 8
         },
-
         padding: 7,
-
         callback: function(value) {
 
             return value + " MW";
-
         }
     }
 }
-
                 }
-
             }
-
         });
-
 }
-
-
 /* ---------------------------------------------------------
    تحديث الرسم عند تغيير قيمة اليوم
    --------------------------------------------------------- */
 
 let electricalLoadChartTimer = null;
-
 function updateElectricalLoadHistoryChart() {
-
     clearTimeout(
         electricalLoadChartTimer
     );
-
     electricalLoadChartTimer =
         setTimeout(() => {
-
             const maxEl =
                 document.getElementById(
                     "max_electrical_load"
                 );
-
             const minEl =
                 document.getElementById(
                     "min_electrical_load"
                 );
-
             const rangeEl =
                 document.getElementById(
                     "electricalLoadRangeValue"
                 );
-
-
             const max =
                 Number(maxEl?.value);
-
             const min =
                 Number(minEl?.value);
-
-
           if (
     rangeEl &&
     Number.isFinite(max) &&
     Number.isFinite(min)
 ) {
-
     rangeEl.textContent =
         min.toFixed(2) +
         " – " +
         max.toFixed(2);
 }
-
-
             loadElectricalLoadHistory();
-
         }, 400);
 
 }
-
-
 /* ---------------------------------------------------------
    التشغيل الأول
    --------------------------------------------------------- */
 
 function initializeElectricalLoadHistory() {
-
     const canvas =
         document.getElementById(
             "electricalLoadHistoryChart"
         );
-
     if (
         !canvas ||
         typeof Chart === "undefined"
@@ -24260,8 +24343,6 @@ function initializeElectricalLoadHistory() {
             "reportDateKey"
         )?.value ||
         getTodayLocalDate();
-
-
     /*
        7 أيام
     */
@@ -24274,8 +24355,6 @@ function initializeElectricalLoadHistory() {
         getElectricalLoadPreviousDate(selectedDate, 5),
         getElectricalLoadPreviousDate(selectedDate, 6)
     ].reverse();
-
-
     /*
        نرسم المخطط فورًا
        بدون انتظار Supabase
@@ -24288,10 +24367,7 @@ function initializeElectricalLoadHistory() {
             max: null,
             min: null
         };
-
     });
-
-
     /*
        إذا كانت قيم اليوم موجودة في الصفحة
        نعرضها فورًا
@@ -24302,30 +24378,24 @@ function initializeElectricalLoadHistory() {
                 "max_electrical_load"
             )?.value
         );
-
     const currentMin =
         Number(
             document.getElementById(
                 "min_electrical_load"
             )?.value
         );
-
-
     if (
         Number.isFinite(currentMax)
     ) {
         byDate[selectedDate].max =
             currentMax;
     }
-
     if (
         Number.isFinite(currentMin)
     ) {
         byDate[selectedDate].min =
             currentMin;
     }
-
-
     /*
        رسم أولي فوري
     */
@@ -24334,19 +24404,14 @@ function initializeElectricalLoadHistory() {
         byDate,
         selectedDate
     );
-
-
     /*
        ثم تحميل بيانات الأسبوع في الخلفية
     */
     loadElectricalLoadHistory();
 
 }
-
 initializeElectricalLoadHistory();
-
 </script>
-
 <script>
 function showNotification(message, type = "success") {
 
@@ -24385,7 +24450,6 @@ function showNotification(message, type = "success") {
     }, 3500);
 }
 
-
 </script>
 <style>
 #notification-container {
@@ -24415,21 +24479,16 @@ function showNotification(message, type = "success") {
     );
 
     color: white;
-
     display: flex;
     align-items: center;
     gap: 12px;
-
     font-size: 14px;
     font-weight: 700;
-
     box-shadow:
         0 12px 35px rgba(0,0,0,.30),
         0 4px 12px rgba(0,0,0,.15);
-
     opacity: 0;
     transform: translateY(-18px) scale(.96);
-
     transition:
         opacity .3s ease,
         transform .3s ease;
@@ -24473,7 +24532,6 @@ function showNotification(message, type = "success") {
         top: 15px;
         width: calc(100% - 30px);
     }
-
     .custom-notification {
         min-width: 0;
         width: 100%;

@@ -33645,3 +33645,353 @@ body:not(.dark-mode) .power-negative-btn {
   text-align: center !important;
   direction: ltr;
 }
+
+/* =========================================
+   DAILY REPORT - LOGIN HISTORY DESIGN
+========================================= */
+
+#loginHistoryPanel[hidden],
+#drLoginMore[hidden] {
+  display: none !important;
+}
+
+#adminTools .dr-login-panel {
+  margin-top: 14px;
+  border: 1px solid rgba(71, 194, 140, 0.3);
+  border-radius: 18px;
+  overflow: hidden;
+
+  background: linear-gradient(145deg, #27333e, #1d2833);
+
+  color: #ecf2f4;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+}
+
+/* رأس القسم */
+
+#adminTools .dr-login-summary {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 17px;
+  cursor: pointer;
+  list-style: none;
+}
+
+#adminTools .dr-login-summary::-webkit-details-marker {
+  display: none;
+}
+
+#adminTools .dr-login-summary-title {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+#adminTools .dr-login-summary-hint {
+  font-size: 11px;
+  color: #9caeb4;
+}
+
+#adminTools .dr-login-chevron {
+  color: #67d6a8;
+  font-size: 22px;
+  transition: transform 0.2s;
+}
+
+#adminTools .dr-login-panel[open] .dr-login-chevron {
+  transform: rotate(180deg);
+}
+
+/* التخطيط الرئيسي */
+
+#adminTools .dr-login-layout {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  direction: ltr;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+#adminTools .dr-login-side,
+#adminTools .dr-login-content {
+  direction: rtl;
+  min-width: 0;
+}
+
+/* القائمة الجانبية */
+
+#adminTools .dr-login-side {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px;
+
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+}
+
+#adminTools .dr-login-side-active,
+#adminTools .dr-login-side-link {
+  display: block;
+  padding: 12px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  color: #dae4e8;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#adminTools .dr-login-side-active {
+  background: linear-gradient(120deg, #0c8c67, #145744);
+
+  color: #fff;
+  border-color: rgba(98, 220, 158, 0.4);
+}
+
+#adminTools .dr-login-side-link {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+/* حقول البحث */
+
+#adminTools .dr-login-filters {
+  display: grid;
+  grid-template-columns:
+    minmax(180px, 2fr)
+    minmax(140px, 1fr)
+    minmax(130px, 1fr)
+    auto;
+
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 13px;
+}
+
+#adminTools .dr-login-filters label {
+  margin: 0;
+  min-width: 0;
+}
+
+#adminTools .dr-login-filters input,
+#adminTools .dr-login-filters select,
+#adminTools .dr-login-filters button {
+  width: 100%;
+  height: 42px;
+  min-width: 0;
+  box-sizing: border-box;
+
+  padding: 0 11px;
+  border-radius: 10px;
+
+  background: #2d3944;
+  border: 1px solid rgba(176, 193, 202, 0.2);
+  color: #edf5f7;
+
+  font-family: inherit;
+  font-size: 12px;
+}
+
+#adminTools .dr-login-filters input::placeholder {
+  color: #adbcc4;
+}
+
+#adminTools #drLoginRefresh {
+  background: #087e60;
+  color: white;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* جدول السجل */
+
+#adminTools .dr-login-table-scroll {
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid rgba(196, 209, 214, 0.12);
+}
+
+#adminTools .dr-login-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  direction: rtl;
+  color: #ecf2f4;
+}
+
+#adminTools .dr-login-table th,
+#adminTools .dr-login-table td {
+  padding: 12px 10px;
+  text-align: center;
+  font-size: 12px;
+
+  border-bottom: 1px solid rgba(196, 209, 214, 0.12);
+}
+
+#adminTools .dr-login-table th {
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd8dd;
+  font-weight: 800;
+}
+
+#adminTools .dr-login-table tbody tr:hover {
+  background: rgba(99, 222, 165, 0.055);
+}
+
+#adminTools .dr-login-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+#adminTools .dr-login-user,
+#adminTools .dr-login-time {
+  direction: ltr;
+  font-variant-numeric: tabular-nums;
+}
+
+/* طريقة الدخول */
+
+#adminTools .dr-login-method {
+  display: inline-block;
+  padding: 6px 9px;
+  border-radius: 9px;
+
+  color: #c9ebd8;
+  background: rgba(50, 135, 93, 0.23);
+  border: 1px solid rgba(90, 202, 134, 0.2);
+
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+#adminTools .dr-login-method.is-passkey {
+  background: rgba(13, 143, 96, 0.42);
+  color: #fff;
+}
+
+/* حالة التحميل وعرض المزيد */
+
+#adminTools .dr-login-message {
+  min-height: 20px;
+  padding: 10px 3px;
+  color: #b7c8cd;
+  font-size: 11px;
+}
+
+#adminTools .dr-login-footer {
+  text-align: center;
+}
+
+#adminTools #drLoginMore {
+  margin-top: 7px;
+  padding: 9px 16px;
+
+  border-radius: 10px;
+  border: 1px solid rgba(100, 209, 158, 0.32);
+
+  background: rgba(13, 134, 97, 0.16);
+  color: #74e3b5;
+
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* تكييف للأجهزة المتوسطة */
+
+@media (max-width: 900px) {
+  #adminTools .dr-login-layout {
+    grid-template-columns: 1fr;
+    direction: rtl;
+  }
+
+  #adminTools .dr-login-side {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  #adminTools .dr-login-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* عرض الهاتف */
+
+@media (max-width: 620px) {
+  #adminTools .dr-login-layout {
+    padding: 10px;
+  }
+
+  #adminTools .dr-login-summary-hint {
+    display: none;
+  }
+
+  #adminTools .dr-login-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #adminTools .dr-login-search,
+  #adminTools .dr-login-filters button {
+    grid-column: 1 / -1;
+  }
+
+  #adminTools .dr-login-table-scroll {
+    overflow: visible;
+    border: 0;
+  }
+
+  #adminTools .dr-login-table {
+    display: block;
+    min-width: 0;
+  }
+
+  #adminTools .dr-login-table thead {
+    display: none;
+  }
+
+  #adminTools .dr-login-table tbody {
+    display: block;
+  }
+
+  #adminTools .dr-login-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 10px;
+
+    margin-bottom: 8px;
+    padding: 8px;
+
+    border-radius: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.026);
+  }
+
+  #adminTools .dr-login-table td {
+    padding: 5px 6px;
+    border: 0;
+    text-align: right;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  #adminTools .dr-login-table td::before {
+    content: attr(data-label);
+    display: block;
+    color: #91a7b1;
+    font-size: 10px;
+    margin-bottom: 3px;
+  }
+
+  #adminTools .dr-login-table td:nth-child(2) {
+    grid-column: 1 / -1;
+    font-weight: 800;
+  }
+
+  #adminTools .dr-login-table td:nth-child(2)::before {
+    display: none;
+  }
+}
