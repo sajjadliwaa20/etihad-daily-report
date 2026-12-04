@@ -1,275 +1,224 @@
-/* =========================================
-   DAILY REPORT - LOGIN HISTORY
-   ========================================= */
-
+/* DAILY REPORT - LOGIN HISTORY (ADMIN VIEW) */
 (() => {
   "use strict";
 
   const PAGE_SIZE = 4;
-
-  let offset = 0;
-  let loading = false;
-  let hasLoaded = false;
-  let requestNumber = 0;
-
   const byId = (id) => document.getElementById(id);
 
-  const panel = byId("loginHistoryPanel");
-  const form = byId("drLoginFilters");
-  const rowsElement = byId("drLoginRows");
-  const message = byId("drLoginMessage");
-  const moreButton = byId("drLoginMore");
+  function initLoginHistory() {
+    const panel = byId("loginHistoryPanel");
+    const filters = byId("drLoginFilters");
+    const refresh = byId("drLoginRefresh");
+    const tbody = byId("drLoginRows");
+    const message = byId("drLoginMessage");
+    const more = byId("drLoginMore");
+    const search = byId("drLoginSearch");
+    const date = byId("drLoginDate");
+    const device = byId("drLoginDevice");
 
-  if (!panel || !form || !rowsElement || !message || !moreButton) {
-    return;
-  }
-
-  function formatTime(value) {
-    if (!value) return "—";
-
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-      return "—";
-    }
-
-    return new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Baghdad",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).format(date);
-  }
-
-  function addCell(row, label, value, className = "") {
-    const td = document.createElement("td");
-
-    td.dataset.label = label;
-
-    if (className) {
-      td.className = className;
-    }
-
-    if (value instanceof Node) {
-      td.appendChild(value);
-    } else {
-      td.textContent = String(value ?? "—");
-    }
-
-    row.appendChild(td);
-  }
-
-  function renderRow(item) {
-    const tr = document.createElement("tr");
-    tr.dataset.recordId = String(item.id);
-
-    const deviceIcon =
-      item.os_name === "Android"
-        ? "🤖"
-        : ["iOS", "macOS"].includes(item.os_name)
-          ? "🍎"
-          : item.os_name === "Windows"
-            ? "🖥️"
-            : "💻";
-
-    const device =
-      [item.os_name, item.browser_name]
-        .filter((value) => value && value !== "unknown")
-        .join(" / ") ||
-      item.device_type ||
-      "غير معروف";
-
-    addCell(tr, "وقت الدخول", formatTime(item.login_at), "dr-login-time");
-
-    addCell(tr, "اسم الموظف", item.full_name);
-    addCell(tr, "Username", item.username, "dr-login-user");
-
-    const method = document.createElement("span");
-
-    method.className = "dr-login-method";
-
-    if (item.login_method === "passkey") {
-      method.classList.add("is-passkey");
-      method.textContent = "🔑 Passkey";
-    } else {
-      method.textContent = "🔒 Password";
-    }
-
-    addCell(tr, "طريقة الدخول", method);
-
-    addCell(tr, "الجهاز", deviceIcon + " " + device);
-
-    rowsElement.appendChild(tr);
-  }
-
-  async function loadHistory(reset = true) {
-    if (window.currentUserRole !== "admin") return;
-    if (!panel.open) return;
-    if (!reset && loading) return;
-
-    const currentRequest = ++requestNumber;
-
-    if (reset) {
-      offset = 0;
-      rowsElement.replaceChildren();
-    }
-
-    loading = true;
-    moreButton.hidden = true;
-
-    message.textContent = "جارٍ تحميل سجل الدخول...";
-
-    try {
-      const search = byId("drLoginSearch").value.trim();
-      const date = byId("drLoginDate").value;
-      const device = byId("drLoginDevice").value;
-
-      const { data, error } = await supabaseClient.rpc(
-        "admin_get_login_history",
-        {
-          p_search: search || null,
-          p_date: date || null,
-          p_device: device || null,
-          p_limit: PAGE_SIZE + 1,
-          p_offset: offset,
-        },
-      );
-
-      if (currentRequest !== requestNumber) return;
-
-      if (error) throw error;
-
-      const results = data || [];
-      const page = results.slice(0, PAGE_SIZE);
-
-      page.forEach(renderRow);
-
-      offset += page.length;
-      hasLoaded = true;
-
-      message.textContent = offset
-        ? `عدد السجلات المعروضة: ${offset}`
-        : "لا توجد نتائج مطابقة.";
-
-      moreButton.hidden = results.length <= PAGE_SIZE;
-    } catch (error) {
-      if (currentRequest !== requestNumber) return;
-
-      console.error("LOGIN HISTORY:", error);
-
-      message.textContent = "تعذر تحميل السجل. تحقق من الصلاحيات والاتصال.";
-    } finally {
-      if (currentRequest === requestNumber) {
-        loading = false;
-      }
-    }
-  }
-
-  panel.addEventListener("toggle", () => {
-    if (panel.open && window.currentUserRole === "admin" && !hasLoaded) {
-      loadHistory(true);
-    }
-  });
-
-  byId("drLoginRefresh").addEventListener("click", () => {
-    loadHistory(true);
-  });
-  byId("drLoginDate").addEventListener("change", () => {
-    loadHistory(true);
-  });
-
-  byId("drLoginDevice").addEventListener("change", () => {
-    loadHistory(true);
-  });
-
-  moreButton.addEventListener("click", () => {
-    loadHistory(false);
-  });
-
-  /* =========================================
-   AUTO LOGIN HISTORY REFRESH
-   Every 10 seconds without page reload
-========================================= */
-
-  async function refreshRecentQuietly() {
     if (
-      !panel.open ||
-      window.currentUserRole !== "admin" ||
-      document.visibilityState !== "visible" ||
-      loading ||
-      !hasLoaded ||
-      offset > PAGE_SIZE
+      ![
+        panel,
+        filters,
+        refresh,
+        tbody,
+        message,
+        more,
+        search,
+        date,
+        device,
+      ].every(Boolean)
     ) {
+      console.error("LOGIN HISTORY: Missing HTML element(s)");
       return;
     }
 
-    loading = true;
-    const activeRequest = requestNumber;
+    let offset = 0;
+    let busy = false;
 
-    try {
-      const { data, error } = await supabaseClient.rpc(
-        "admin_get_login_history",
-        {
-          p_search: byId("drLoginSearch").value.trim() || null,
+    function addCell(tr, label, content, extraClass = "") {
+      const td = document.createElement("td");
+      td.dataset.label = label;
 
-          p_date: byId("drLoginDate").value || null,
+      if (extraClass) td.className = extraClass;
 
-          p_device: byId("drLoginDevice").value || null,
+      if (content instanceof Node) {
+        td.appendChild(content);
+      } else {
+        td.textContent = String(content ?? "—");
+      }
 
-          p_limit: PAGE_SIZE + 1,
-          p_offset: 0,
-        },
-      );
+      tr.appendChild(td);
+    }
 
-      if (error) throw error;
+    function render(item) {
+      const tr = document.createElement("tr");
+      tr.dataset.recordId = String(item.id);
 
-      if (activeRequest !== requestNumber || !panel.open) {
+      const time = new Date(item.login_at);
+
+      const dateText = Number.isNaN(time.getTime())
+        ? "—"
+        : time.toLocaleString("en-GB", {
+            timeZone: "Asia/Baghdad",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+          });
+
+      const deviceText =
+        [item.os_name, item.browser_name]
+          .filter((x) => x && x !== "unknown")
+          .join(" / ") ||
+        item.device_type ||
+        "غير معروف";
+
+      const method = document.createElement("span");
+
+      method.className =
+        "dr-login-method" +
+        (item.login_method === "passkey" ? " is-passkey" : "");
+
+      method.textContent =
+        item.login_method === "passkey" ? "🔑 Passkey" : "🔒 Password";
+
+      addCell(tr, "وقت الدخول", dateText, "dr-login-time");
+      addCell(tr, "اسم الموظف", item.full_name);
+      addCell(tr, "Username", item.username, "dr-login-user");
+      addCell(tr, "طريقة الدخول", method);
+      addCell(tr, "الجهاز", deviceText);
+
+      tbody.appendChild(tr);
+    }
+
+    async function loadHistory(reset = true, quiet = false) {
+      if (!panel.open || busy) return;
+
+      if (quiet && (document.hidden || offset > PAGE_SIZE)) {
         return;
       }
 
-      const incoming = (data || []).slice(0, PAGE_SIZE);
+      busy = true;
 
-      const oldIds = Array.from(rowsElement.children)
-        .map((row) => row.dataset.recordId)
-        .join("|");
-
-      const newIds = incoming.map((item) => String(item.id)).join("|");
-
-      // Update only when records change
-      if (oldIds !== newIds) {
-        rowsElement.replaceChildren();
-
-        incoming.forEach(renderRow);
-
-        offset = incoming.length;
-
-        message.textContent = offset
-          ? `عدد السجلات المعروضة: ${offset}`
-          : "لا توجد نتائج مطابقة.";
-
-        moreButton.hidden = (data || []).length <= PAGE_SIZE;
+      if (!quiet) {
+        message.textContent = "جارٍ تحديث سجل الدخول...";
       }
-    } catch (error) {
-      console.warn("AUTO LOGIN HISTORY REFRESH:", error);
-    } finally {
-      if (activeRequest === requestNumber) {
-        loading = false;
+
+      try {
+        if (typeof supabaseClient === "undefined") {
+          throw new Error("Supabase client is not ready");
+        }
+
+        const { data, error } = await supabaseClient.rpc(
+          "admin_get_login_history",
+          {
+            p_search: search.value.trim() || null,
+            p_date: date.value || null,
+            p_device: device.value || null,
+            p_limit: PAGE_SIZE + 1,
+            p_offset: reset ? 0 : offset,
+          },
+        );
+
+        if (error) throw error;
+
+        const results = Array.isArray(data) ? data : [];
+        const page = results.slice(0, PAGE_SIZE);
+
+        if (reset) {
+          const existingIds = Array.from(tbody.children)
+            .map((r) => r.dataset.recordId)
+            .join("|");
+
+          const incomingIds = page.map((r) => String(r.id)).join("|");
+
+          if (!quiet || existingIds !== incomingIds) {
+            tbody.replaceChildren();
+            page.forEach(render);
+          }
+
+          offset = page.length;
+        } else {
+          page.forEach(render);
+          offset += page.length;
+        }
+
+        more.hidden = results.length <= PAGE_SIZE;
+
+        if (!quiet || reset) {
+          message.textContent = offset
+            ? `عدد السجلات المعروضة: ${offset}`
+            : "لا توجد نتائج مطابقة";
+        }
+      } catch (error) {
+        console.error("LOGIN HISTORY LOAD ERROR:", error);
+
+        if (!quiet) {
+          message.textContent =
+            "فشل جلب السجل: " + (error.message || "خطأ غير معروف");
+        }
+      } finally {
+        busy = false;
       }
     }
+
+    // Works with DIV or FORM
+    filters.addEventListener("submit", (event) => {
+      event.preventDefault();
+      loadHistory(true, false);
+    });
+
+    refresh.addEventListener("click", (event) => {
+      event.preventDefault();
+      loadHistory(true, false);
+    });
+
+    panel.addEventListener("toggle", () => {
+      if (panel.open) {
+        loadHistory(true, false);
+      }
+    });
+
+    date.addEventListener("change", () => {
+      loadHistory(true, false);
+    });
+
+    device.addEventListener("change", () => {
+      loadHistory(true, false);
+    });
+
+    more.addEventListener("click", () => {
+      loadHistory(false, false);
+    });
+
+    byId("drLoginUpdateLink")?.addEventListener("click", (event) => {
+      event.preventDefault();
+
+      byId("systemUpdateCard")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+
+    // Manual diagnostic function
+    window.drLoginHistoryRefresh = () => loadHistory(true, false);
+
+    // Automatic update every 10 seconds
+    setInterval(() => {
+      if (panel.open && !document.hidden) {
+        loadHistory(true, true);
+      }
+    }, 10000);
   }
 
-  // Check automatically every 10 seconds
-  setInterval(refreshRecentQuietly, 10000);
-
-  byId("drLoginUpdateLink")?.addEventListener("click", (event) => {
-    event.preventDefault();
-
-    byId("systemUpdateCard")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initLoginHistory, {
+      once: true,
     });
-  });
+  } else {
+    initLoginHistory();
+  }
 })();
