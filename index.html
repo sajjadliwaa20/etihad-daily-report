@@ -20744,23 +20744,20 @@ const value = field.value;
     <script src="js/jsupdate.js"></script>
     <script src="js/dashboard.js"></script>
     <script src="js/archive.js"></script> 
-    <script src="js/login-history.js?v=20261204-1"></script>
+<script src="login-history.js?v=20261204-2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.3/dist/html2pdf.bundle.min.js"></script>
 
     <script>
       bootApplication();
     </script>
-
 <script>
 
 /* ============================================================
    🍬 SUGAR COMMAND CENTER
    Dashboard Sync
    ============================================================ */
-
 function sugarVal(id) {
-
     const el = document.getElementById(id);
 
     if (!el) return 0;
@@ -20770,7 +20767,6 @@ function sugarVal(id) {
     return Number.isFinite(value) ? value : 0;
 }
 
-
 function sugarText(id) {
 
     const el = document.getElementById(id);
@@ -20779,7 +20775,6 @@ function sugarText(id) {
 
     return el.value || "";
 }
-
 
 function sugarSet(id, value) {
 
@@ -20794,8 +20789,6 @@ function sugarSet(id, value) {
             })
             : "0";
 }
-
-
 /* ============================================================
    KPI
    ============================================================ */
@@ -20813,8 +20806,6 @@ function updateSugarCommandCenter() {
         "sugarKpiProduction",
         production
     );
-
-
     /* ---------------------------------------------------------
        رصيد الخام
        --------------------------------------------------------- */
