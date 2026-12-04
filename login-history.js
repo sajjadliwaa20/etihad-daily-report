@@ -64,6 +64,7 @@
 
   function renderRow(item) {
     const tr = document.createElement("tr");
+    tr.dataset.recordId = String(item.id);
 
     const deviceIcon =
       item.os_name === "Android"
@@ -173,11 +174,9 @@
     }
   });
 
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
+  byId("drLoginRefresh").addEventListener("click", () => {
     loadHistory(true);
   });
-
   byId("drLoginDate").addEventListener("change", () => {
     loadHistory(true);
   });
@@ -189,6 +188,81 @@
   moreButton.addEventListener("click", () => {
     loadHistory(false);
   });
+
+  /* =========================================
+   AUTO LOGIN HISTORY REFRESH
+   Every 10 seconds without page reload
+========================================= */
+
+  async function refreshRecentQuietly() {
+    if (
+      !panel.open ||
+      window.currentUserRole !== "admin" ||
+      document.visibilityState !== "visible" ||
+      loading ||
+      !hasLoaded ||
+      offset > PAGE_SIZE
+    ) {
+      return;
+    }
+
+    loading = true;
+    const activeRequest = requestNumber;
+
+    try {
+      const { data, error } = await supabaseClient.rpc(
+        "admin_get_login_history",
+        {
+          p_search: byId("drLoginSearch").value.trim() || null,
+
+          p_date: byId("drLoginDate").value || null,
+
+          p_device: byId("drLoginDevice").value || null,
+
+          p_limit: PAGE_SIZE + 1,
+          p_offset: 0,
+        },
+      );
+
+      if (error) throw error;
+
+      if (activeRequest !== requestNumber || !panel.open) {
+        return;
+      }
+
+      const incoming = (data || []).slice(0, PAGE_SIZE);
+
+      const oldIds = Array.from(rowsElement.children)
+        .map((row) => row.dataset.recordId)
+        .join("|");
+
+      const newIds = incoming.map((item) => String(item.id)).join("|");
+
+      // Update only when records change
+      if (oldIds !== newIds) {
+        rowsElement.replaceChildren();
+
+        incoming.forEach(renderRow);
+
+        offset = incoming.length;
+
+        message.textContent = offset
+          ? `عدد السجلات المعروضة: ${offset}`
+          : "لا توجد نتائج مطابقة.";
+
+        moreButton.hidden = (data || []).length <= PAGE_SIZE;
+      }
+    } catch (error) {
+      console.warn("AUTO LOGIN HISTORY REFRESH:", error);
+    } finally {
+      if (activeRequest === requestNumber) {
+        loading = false;
+      }
+    }
+  }
+
+  // Check automatically every 10 seconds
+  setInterval(refreshRecentQuietly, 10000);
 
   byId("drLoginUpdateLink")?.addEventListener("click", (event) => {
     event.preventDefault();
