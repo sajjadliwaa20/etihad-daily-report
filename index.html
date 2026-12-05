@@ -18803,13 +18803,26 @@ if (reportDate === getTodayLocalDate()) {
 }
 
 
-  const element =
-    document.getElementById(row.field_name);
+  
+const element =
+  document.getElementById(row.field_name);
 
-  if (!element) return;
+if (!element) return;
 
-  element.value =
-    row.field_value ?? "";
+if (
+  window.dailyReportDirtyFields?.has(row.field_name) ||
+  document.activeElement === element
+) {
+  console.warn(
+    "FIELD RELOAD SKIPPED:",
+    row.field_name
+  );
+  return;
+}
+
+element.value =
+  row.field_value ?? "";
+
 
   const key =
     fieldStateKey(
@@ -19784,9 +19797,18 @@ if (typeof loadLateFieldsDashboard === "function") {
                   await loadReminders();
                 }
               }
-              setTimeout(async () => {
-                await loadDailyReport();
-              }, 1000);
+              
+setTimeout(async () => {
+  if (window.dailyReportDirtyFields?.size > 0) {
+    console.warn(
+      "REPORT RELOAD SKIPPED: Unsaved local changes"
+    );
+    return;
+  }
+
+  await loadDailyReport();
+}, 1000);
+
             },
           )
           .on(
@@ -19811,8 +19833,21 @@ if (
     return;
 }
               let element = document.getElementById(row.field_name);
-              if (element) {
-                element.value = row.field_value;
+              
+if (element) {
+  if (
+    window.dailyReportDirtyFields?.has(row.field_name) ||
+    document.activeElement === element
+  ) {
+    console.warn(
+      "REALTIME UPDATE SKIPPED:",
+      row.field_name
+    );
+    return;
+  }
+
+  element.value = row.field_value;
+
                 const factory = window.fieldFactoryById.get(row.field_name);
 
                 if (factory) {
@@ -19891,24 +19926,30 @@ document.body.classList.add("dark-mode");
 // تطبيق صلاحيات المستخدم قبل إظهار أي محتوى
 await applyPermissions();
 
-await showCurrentUser();
 
-          await loadSystemVersion();
+// عرض اسم المستخدم دون تعطيل تحميل التقرير
+showCurrentUser().catch((error) => {
+    console.error("USER DISPLAY ERROR:", error);
+});
 
-          initializeUpdateButtons();
+// تجهيز أزرار التحديث
+initializeUpdateButtons();
 
-          const hasUpdate = await checkForAppUpdate();
+// إخفاء شاشة التحميل الثانوية
+const loadingScreen =
+    document.getElementById("loadingScreen");
 
-          if (hasUpdate) {
-            showUpdateDialog();
-          }
+if (loadingScreen) {
+    loadingScreen.style.display = "none";
+}
 
-          /* أخفِ شاشة التحميل مباشرة */
-          document.getElementById("loadingScreen").style.display = "none";
+// إعطاء الأولوية لبيانات التقرير
+console.time("DR REPORT LOAD");
 
-          /* ثم حمّل البيانات في الخلفية */
+await loadDailyReport();
 
-          await loadDailyReport();
+console.timeEnd("DR REPORT LOAD");
+
 
           /* =========================================================
    🔄 تحديث جميع الداشبوردات بعد اكتمال تحميل التقرير
@@ -19920,6 +19961,31 @@ if (typeof refreshAllDashboards === "function") {
 
 
           await startRealtime();
+
+/* =========================================
+   فحص تحديثات النظام بعد تحميل التقرير
+   دون تعطيل بيانات الإنتاج
+========================================= */
+
+(async () => {
+    try {
+        await loadSystemVersion();
+
+        const hasUpdate =
+            await checkForAppUpdate();
+
+        if (hasUpdate) {
+            showUpdateDialog();
+        }
+
+    } catch (error) {
+        console.error(
+            "BACKGROUND UPDATE CHECK ERROR:",
+            error
+        );
+    }
+})();
+
 
           const {
             data: { user },

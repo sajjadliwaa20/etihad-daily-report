@@ -3792,7 +3792,7 @@ async function saveFieldHistoryIfChanged(fieldId, factory, value, email) {
   updateFieldStaleStyle(el, factory);
 }
 
-/* الحقول التي تحفظ مباشرة أثناء الكتابة */
+/* حفظ تاريخ الحقول */
 function scheduleFieldHistoryUpdate(fieldId, factory, value, email) {
   const key = fieldStateKey(factory, fieldId);
 
@@ -3801,59 +3801,53 @@ function scheduleFieldHistoryUpdate(fieldId, factory, value, email) {
   }
 
   const timer = setTimeout(async () => {
-    await saveFieldHistoryIfChanged(fieldId, factory, value, email);
-
-    window.fieldHistoryTimers.delete(key);
+    try {
+      await saveFieldHistoryIfChanged(fieldId, factory, value, email);
+    } finally {
+      window.fieldHistoryTimers.delete(key);
+    }
   }, 800);
 
   window.fieldHistoryTimers.set(key, timer);
+}
 
-  /* =========================================================
-   AUTO SAVE - حفظ الحقول اليومية تلقائياً
-   ========================================================= */
+/* الحفظ التلقائي */
+window.autoSaveTimers =
+  window.autoSaveTimers instanceof Map ? window.autoSaveTimers : new Map();
 
-  window.autoSaveTimers = window.autoSaveTimers || new Map();
+/* تتبع الحقول التي لم يتأكد حفظها */
+window.dailyReportDirtyFields =
+  window.dailyReportDirtyFields instanceof Set
+    ? window.dailyReportDirtyFields
+    : new Set();
 
-  /* =========================================
-   حفظ سجل التغييرات
-========================================= */
-
-  function scheduleFieldHistoryUpdate(fieldId, factory, value, email) {
-    const key = fieldStateKey(factory, fieldId);
-
-    if (window.fieldHistoryTimers.has(key)) {
-      clearTimeout(window.fieldHistoryTimers.get(key));
-    }
-
-    const timer = setTimeout(async () => {
-      await saveFieldHistoryIfChanged(fieldId, factory, value, email);
-
-      window.fieldHistoryTimers.delete(key);
-    }, 800);
-
-    window.fieldHistoryTimers.set(key, timer);
-  }
-
-  /* =========================================
-   AUTO SAVE - حفظ التقرير اليومي
-========================================= */
-
-  window.autoSaveTimers = window.autoSaveTimers || new Map();
-
-  /* =========================================
-   تسجيل مستمع الحفظ مرة واحدة عند تحميل الملف
-========================================= */
+/* تسجيل مستمع واحد عند تحميل الصفحة */
+if (!window.dailyReportAutoSaveListenerInstalled) {
+  window.dailyReportAutoSaveListenerInstalled = true;
 
   document.addEventListener("input", (event) => {
     const field = event.target;
 
-    if (!field?.matches?.("[data-save]")) return;
+    if (!field?.matches?.("[data-save]") || !field.id) {
+      return;
+    }
 
+    if (field.readOnly || field.disabled || window.isHistoricalEditMode) {
+      return;
+    }
+
+    if (/^(sugar|oil|flour|feed)_quality_notes$/.test(field.id)) {
+      return;
+    }
+
+    if (typeof isQualitySubaccount === "function" && isQualitySubaccount()) {
+      return;
+    }
+
+    window.dailyReportDirtyFields.add(field.id);
     scheduleDailyReportAutoSave(field.id);
   });
 }
-window.autoSaveTimers =
-  window.autoSaveTimers instanceof Map ? window.autoSaveTimers : new Map();
 
 function scheduleDailyReportAutoSave(fieldId) {
   const field = document.getElementById(fieldId);
@@ -3922,6 +3916,14 @@ function scheduleDailyReportAutoSave(fieldId) {
       if (error) {
         console.error("AUTO SAVE ERROR:", error);
         return;
+      }
+
+      if (
+        window.dailyReportDirtyFields instanceof Set &&
+        field.value === value &&
+        reportDateElement.value === reportDate
+      ) {
+        window.dailyReportDirtyFields.delete(fieldId);
       }
 
       console.log("AUTO SAVED:", factory, fieldId, value);
