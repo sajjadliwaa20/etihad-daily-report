@@ -3744,7 +3744,7 @@ async function loadFieldHistoryForFactory(factory, fieldIds) {
    Does not modify stored report values.
 ===================================================== */
 
-window.DR_FAST_HISTORY_FOR_ALL = false;
+window.DR_FAST_HISTORY_FOR_ALL = true;
 
 async function loadFieldHistorySafely(factory, fieldIds) {
   /* تفعيل تجريبي لجهاز واحد */
@@ -9495,7 +9495,7 @@ async function exportFlourReportPDF() {
   report.style.left = "0";
   report.style.top = "0";
   report.style.zIndex = "99999";
-  report.style.width = "186mm";
+  report.style.width = isMobileExport ? "273mm" : "186mm";
   report.style.background = "#ffffff";
   report.style.transform = "none";
 
@@ -9513,7 +9513,7 @@ async function exportFlourReportPDF() {
   report.style.position = "relative";
   report.style.marginLeft = "auto";
   report.style.marginRight = "auto";
-  report.style.width = "186mm";
+  report.style.width = isMobileExport ? "273mm" : "186mm";
   report.style.zIndex = "auto";
 
   report.querySelectorAll("section, table, header, footer").forEach((el) => {
@@ -9568,22 +9568,27 @@ async function exportFlourReportPDF() {
       margin: [7, 7, 7, 7],
       filename: `تقرير-المطحنة-${reportDate}.pdf`,
       image: { type: "jpeg", quality: 0.98 },
+
       html2canvas: {
-        scale: 2,
+        scale: isMobileExport ? 1 : 2,
         useCORS: true,
         backgroundColor: "#ffffff",
         logging: true,
         scrollX: 0,
         scrollY: 0,
       },
+
       jsPDF: {
         unit: "mm",
         format: "a4",
         orientation: isMobileExport ? "landscape" : "portrait",
       },
+
       pagebreak: {
         mode: ["css", "legacy"],
-        avoid: ["section", "tr", ".kpi", ".note"],
+        avoid: isMobileExport
+          ? ["tr", ".note"]
+          : ["section", "tr", ".kpi", ".note"],
       },
     };
 
@@ -9600,21 +9605,39 @@ async function exportFlourReportPDF() {
     if (!canvas.width || !canvas.height) {
       throw new Error("PDF canvas is empty");
     }
+
     const ctx = canvas.getContext("2d");
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
 
-    let visiblePixels = 0;
-
-    for (let i = 3; i < pixels.length; i += 4) {
-      if (pixels[i] > 0) visiblePixels++;
+    if (!ctx) {
+      throw new Error("Canvas context unavailable");
     }
 
-    console.log("FLOUR PDF PIXEL CHECK:", {
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+
+    let contentSamples = 0;
+
+    // فحص عينة من البكسلات لتجنب الحمل الزائد
+    for (let i = 0; i < pixels.length; i += 128) {
+      const r = pixels[i];
+      const g = pixels[i + 1];
+      const b = pixels[i + 2];
+      const a = pixels[i + 3];
+
+      if (a > 180 && (r < 235 || g < 235 || b < 235)) {
+        contentSamples++;
+      }
+    }
+
+    console.log("FLOUR PDF CONTENT CHECK:", {
       width: canvas.width,
       height: canvas.height,
-      visiblePixels,
-      totalPixels: canvas.width * canvas.height,
+      contentSamples,
     });
+
+    if (contentSamples < 25) {
+      throw new Error("PDF canvas appears blank on this device");
+    }
+
     await worker.toPdf().save();
   } catch (error) {
     console.error("PDF EXPORT ERROR:", error);
