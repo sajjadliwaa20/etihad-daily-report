@@ -3736,6 +3736,120 @@ async function loadFieldHistoryForFactory(factory, fieldIds) {
   }
 }
 
+/* =====================================================
+   DAILY REPORT - SAFE FAST FIELD HISTORY V2
+
+   OFF by default.
+   Keeps the original loading function as fallback.
+   Does not modify stored report values.
+===================================================== */
+
+window.DR_FAST_HISTORY_FOR_ALL = false;
+
+async function loadFieldHistorySafely(factory, fieldIds) {
+  /* تفعيل تجريبي لجهاز واحد */
+  const useFast =
+    window.DR_FAST_HISTORY_FOR_ALL === true ||
+    sessionStorage.getItem("DR_FAST_HISTORY_TEST_V2") === "1";
+
+  const dateElement = document.getElementById("reportDateKey");
+
+  const isToday = dateElement?.value === getTodayLocalDate();
+
+  /* =========================================
+       الحفاظ على الطريقة القديمة عند:
+       - تعطيل التسريع
+       - فتح الأرشيف
+       - تعديل تقرير تاريخي
+    ========================================= */
+
+  if (!useFast || !isToday || window.isHistoricalEditMode === true) {
+    return loadFieldHistoryForFactory(factory, fieldIds);
+  }
+
+  const ids = [...new Set((fieldIds || []).filter(Boolean))];
+
+  if (!ids.length) {
+    return;
+  }
+
+  const startedAt = performance.now();
+
+  try {
+    /* قراءة أحدث سجل لكل حقل */
+
+    const { data, error } = await supabaseClient.rpc(
+      "dr_latest_field_history_v2",
+      {
+        p_factory: factory,
+        p_field_ids: ids,
+      },
+    );
+
+    if (error) {
+      throw error;
+    }
+
+    if (!Array.isArray(data)) {
+      throw new Error("Invalid field history response");
+    }
+
+    /* إذا لم نسترجع أي سجل،
+           نستخدم الطريقة الأصلية */
+
+    if (data.length === 0) {
+      throw new Error("No history rows - fallback");
+    }
+
+    /* التحقق من أن النتائج تخص
+           الحقول المطلوبة فقط */
+
+    const requested = new Set(ids);
+
+    for (const row of data) {
+      if (!requested.has(row.field_name)) {
+        throw new Error("Unexpected history field");
+      }
+    }
+
+    /* =========================================
+           تحديث ذاكرة الحقول بنفس
+           سلوك الدالة الأصلية
+        ========================================= */
+
+    for (const row of data) {
+      const key = fieldStateKey(factory, row.field_name);
+
+      /* لا نستبدل قيمة موجودة */
+
+      if (!window.fieldLastUpdatedAt.has(key)) {
+        window.fieldLastUpdatedAt.set(key, row.updated_at);
+
+        window.fieldLastSavedValues.set(
+          key,
+          String(row.field_value ?? "").trim(),
+        );
+      }
+    }
+
+    console.info(
+      "FIELD HISTORY FAST:",
+      factory,
+      Math.round(performance.now() - startedAt),
+      "ms",
+    );
+  } catch (error) {
+    /* =========================================
+           الرجوع للطريقة القديمة
+           في حال فشل الطريقة السريعة
+        ========================================= */
+
+    console.warn("FIELD HISTORY FAST FAILED, fallback:", error);
+
+    return loadFieldHistoryForFactory(factory, fieldIds);
+  }
+}
+
 /* تسجيل تغيير حقيقي */
 async function saveFieldHistoryIfChanged(fieldId, factory, value, email) {
   const el = document.getElementById(fieldId);

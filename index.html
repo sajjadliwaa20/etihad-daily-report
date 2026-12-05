@@ -18590,7 +18590,9 @@ const { data, error } = await qualityDailyRequest;
    تحميل آخر تاريخ تحديث
 ========================================= */
 
-        await loadFieldHistoryForFactory(factory, fieldIds);
+        
+await loadFieldHistorySafely(factory, fieldIds);
+
 
      /* =========================================
    تحميل بيانات اليوم
