@@ -9520,18 +9520,6 @@ async function exportFlourReportPDF() {
    MOBILE PDF - STABLE DOCUMENT LAYOUT
 ========================================= */
 
-  if (isMobileExport) {
-    report.style.width = "273mm";
-    report.style.minWidth = "273mm";
-    report.style.maxWidth = "none";
-
-    report.style.margin = "0";
-    report.style.marginLeft = "0";
-    report.style.marginRight = "0";
-
-    report.style.transform = "none";
-  }
-
   report.querySelectorAll("section, table, header, footer").forEach((el) => {
     el.style.display = "block";
     el.style.visibility = "visible";
@@ -9592,35 +9580,6 @@ async function exportFlourReportPDF() {
         logging: true,
         scrollX: 0,
         scrollY: 0,
-
-        // مساحة تصيير كافية لتقرير A4 الأفقي
-        windowWidth: isMobileExport ? 1280 : window.innerWidth,
-
-        // ضبط موضع التقرير داخل النسخة المصورة
-        onclone: (clonedDocument) => {
-          if (!isMobileExport) return;
-
-          const clonedReport =
-            clonedDocument.querySelector(".flour-pdf-report");
-
-          if (!clonedReport) return;
-
-          clonedReport.style.width = "273mm";
-          clonedReport.style.minWidth = "273mm";
-          clonedReport.style.maxWidth = "none";
-          clonedReport.style.margin = "0";
-          clonedReport.style.transform = "none";
-
-          // تثبيت اتجاه الحاوية دون تغيير اتجاه النص العربي
-          const container = clonedDocument.querySelector(
-            ".html2pdf__container",
-          );
-
-          if (container) {
-            container.style.direction = "ltr";
-            container.style.textAlign = "left";
-          }
-        },
       },
 
       jsPDF: {
