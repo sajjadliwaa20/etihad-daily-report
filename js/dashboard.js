@@ -9041,7 +9041,9 @@ async function exportFlourReportPDF() {
     document.getElementById("reportDateKey")?.value ||
     new Date().toLocaleDateString("en-CA");
 
-  const isMobileExport = window.matchMedia("(max-width: 700px)").matches;
+  const isMobileExport =
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    window.matchMedia("(max-width: 700px) and (pointer: coarse)").matches;
 
   const getValue = (id) => {
     const el = document.getElementById(id);
@@ -9527,6 +9529,28 @@ async function exportFlourReportPDF() {
     el.style.overflow = "visible";
   });
 
+  /* ==========================================
+   MOBILE PDF EXPORT - INDEPENDENT ROUTE
+   Desktop export remains unchanged
+========================================== */
+
+  const DR_USE_MOBILE_PDF_V2 = true;
+
+  if (isMobileExport && DR_USE_MOBILE_PDF_V2) {
+    try {
+      await exportFlourPdfMobileIsolated(report, reportDate);
+    } catch (error) {
+      console.error("MOBILE FLOUR PDF ERROR:", error);
+
+      alert("تعذر إنشاء PDF على الهاتف: " + (error.message || "خطأ غير معروف"));
+    } finally {
+      report.remove();
+      style.remove();
+    }
+
+    return;
+  }
+
   await new Promise((resolve) => setTimeout(resolve, 300));
 
   console.log("FLOUR PDF DIAGNOSTIC", {
@@ -9650,6 +9674,274 @@ async function exportFlourReportPDF() {
   } finally {
     report.remove();
     style.remove();
+  }
+}
+
+/* ===============================================
+   FLOUR PDF - MOBILE ISOLATED RENDERER
+   Does not modify the desktop export
+=============================================== */
+
+async function exportFlourPdfMobileIsolated(sourceReport, reportDate) {
+  /* Load mobile-only PDF libraries */
+
+  const loadLibrary = async (url, isReady) => {
+    if (isReady()) return;
+
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+
+      script.src = url;
+      script.onload = resolve;
+      script.onerror = () =>
+        reject(new Error("تعذر تحميل مكتبة PDF على الهاتف"));
+
+      document.head.appendChild(script);
+    });
+
+    if (!isReady()) {
+      throw new Error("مكتبة PDF لم تصبح جاهزة");
+    }
+  };
+
+  await loadLibrary(
+    "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js",
+    () => typeof window.html2canvas === "function",
+  );
+
+  await loadLibrary(
+    "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",
+    () => typeof window.jspdf?.jsPDF === "function",
+  );
+
+  /* Create independent desktop-width report */
+
+  const WIDTH = 1068;
+
+  const host = document.createElement("div");
+
+  host.id = "drFlourMobilePdfHost";
+
+  host.style.cssText =
+    "position:fixed!important;" +
+    "left:0!important;top:0!important;" +
+    `width:${WIDTH}px!important;` +
+    "direction:ltr!important;" +
+    "z-index:-1!important;" +
+    "pointer-events:none!important;" +
+    "overflow:visible!important;" +
+    "background:#fff!important;";
+
+  const copy = sourceReport.cloneNode(true);
+
+  copy.id = "drFlourMobilePdfCopy";
+  copy.dir = "rtl";
+
+  copy.style.cssText =
+    "position:relative!important;" +
+    "left:0!important;top:0!important;" +
+    "display:block!important;" +
+    "visibility:visible!important;" +
+    `width:${WIDTH}px!important;` +
+    `min-width:${WIDTH}px!important;` +
+    `max-width:${WIDTH}px!important;` +
+    "margin:0!important;" +
+    "transform:none!important;" +
+    "overflow:visible!important;" +
+    "background:#fff!important;" +
+    "direction:rtl!important;";
+
+  host.appendChild(copy);
+  document.body.appendChild(host);
+
+  try {
+    /* Wait for fonts and images */
+
+    if (document.fonts?.ready) {
+      await document.fonts.ready;
+    }
+
+    await Promise.all(
+      Array.from(copy.querySelectorAll("img"), (img) =>
+        img.complete
+          ? Promise.resolve()
+          : new Promise((resolve) => {
+              img.addEventListener("load", resolve, { once: true });
+
+              img.addEventListener("error", resolve, { once: true });
+            }),
+      ),
+    );
+
+    /* Measure the entire report */
+
+    const height = Math.ceil(copy.scrollHeight);
+
+    if (height < 100 || height > 6500) {
+      throw new Error("ارتفاع التقرير غير متوقع: " + height);
+    }
+
+    const reportBounds = copy.getBoundingClientRect();
+
+    const boundaries = Array.from(copy.querySelectorAll("tr, h2, footer"))
+      .map((el) =>
+        Math.round(el.getBoundingClientRect().bottom - reportBounds.top),
+      )
+      .filter((v) => v > 0 && v <= height)
+      .sort((a, b) => a - b);
+
+    /* Render entire report independently */
+
+    const canvas = await window.html2canvas(copy, {
+      scale: 1,
+      useCORS: true,
+      backgroundColor: "#ffffff",
+
+      scrollX: 0,
+      scrollY: 0,
+
+      x: 0,
+      y: 0,
+
+      width: WIDTH,
+      height: height,
+
+      windowWidth: 1280,
+      windowHeight: Math.max(900, height),
+
+      logging: false,
+    });
+
+    /* Validate canvas dimensions */
+
+    if (canvas.width < WIDTH || canvas.height < 100) {
+      throw new Error("صورة التقرير غير مكتملة");
+    }
+
+    /* Detect blank PDF captures */
+
+    const probe = document.createElement("canvas");
+
+    probe.width = 48;
+    probe.height = 48;
+
+    const probeCtx = probe.getContext("2d");
+
+    probeCtx.drawImage(canvas, 0, 0, 48, 48);
+
+    const sample = probeCtx.getImageData(0, 0, 48, 48).data;
+
+    let colored = 0;
+
+    for (let i = 0; i < sample.length; i += 4) {
+      if (sample[i] < 225 || sample[i + 1] < 225 || sample[i + 2] < 225) {
+        colored++;
+      }
+    }
+
+    if (colored < 12) {
+      throw new Error("التقرير المصور فارغ");
+    }
+
+    /* Create A4 landscape PDF */
+
+    const { jsPDF } = window.jspdf;
+
+    const pdf = new jsPDF({
+      orientation: "landscape",
+      unit: "mm",
+      format: "a4",
+      compress: true,
+    });
+
+    const usableW = 283;
+    const usableH = 196;
+
+    const maxSlice = Math.floor((canvas.width * usableH) / usableW);
+
+    const scaleFactor = canvas.height / height;
+
+    const cuts = boundaries.map((v) => Math.round(v * scaleFactor));
+
+    /* Split image into separate pages */
+
+    let start = 0;
+    let page = 0;
+
+    while (start < canvas.height) {
+      const limit = Math.min(start + maxSlice, canvas.height);
+
+      let end = limit;
+
+      if (limit < canvas.height) {
+        const suitable = cuts.filter(
+          (v) => v > start + maxSlice * 0.7 && v <= limit,
+        );
+
+        if (suitable.length) {
+          end = suitable[suitable.length - 1];
+        }
+      }
+
+      const sliceHeight = end - start;
+
+      if (sliceHeight <= 0) {
+        throw new Error("تعذر تقسيم صفحات التقرير");
+      }
+
+      const slice = document.createElement("canvas");
+
+      slice.width = canvas.width;
+      slice.height = sliceHeight;
+
+      const ctx = slice.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+
+      ctx.fillRect(0, 0, slice.width, slice.height);
+
+      ctx.drawImage(
+        canvas,
+        0,
+        start,
+        canvas.width,
+        sliceHeight,
+        0,
+        0,
+        canvas.width,
+        sliceHeight,
+      );
+
+      if (page > 0) {
+        pdf.addPage();
+      }
+
+      pdf.addImage(
+        slice.toDataURL("image/jpeg", 0.94),
+        "JPEG",
+        7,
+        7,
+        usableW,
+        (sliceHeight * usableW) / canvas.width,
+      );
+
+      start = end;
+      page++;
+    }
+
+    console.info("FLOUR MOBILE PDF OK", {
+      pages: page,
+      width: canvas.width,
+      height: canvas.height,
+    });
+
+    /* Download PDF */
+
+    pdf.save(`تقرير-المطحنة-${reportDate}.pdf`);
+  } finally {
+    /* Always remove temporary mobile report */
+
+    host.remove();
   }
 }
 
