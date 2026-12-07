@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#142d29" />
+
+    <title>Executive View | Etihad Daily Report</title>
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: Tahoma, Arial, sans-serif;
+        background: #111c25;
+        color: #eef4f2;
+        line-height: 1.6;
+      }
+
+      header {
+        background: linear-gradient(135deg, #203b38, #17232e);
+        padding: 24px;
+        border-bottom: 1px solid #34534b;
+      }
+
+      .wrap {
+        max-width: 1200px;
+        margin: auto;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 25px;
+      }
+      h2 {
+        font-size: 19px;
+      }
+
+      .subtitle,
+      .muted {
+        color: #a5bbb5;
+        font-size: 13px;
+      }
+
+      main {
+        padding: 22px 15px;
+      }
+
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-bottom: 18px;
+      }
+
+      input,
+      button {
+        font: inherit;
+        border-radius: 11px;
+        padding: 11px 13px;
+      }
+
+      input {
+        background: #253640;
+        color: #fff;
+        border: 1px solid #465b60;
+        min-width: 0;
+      }
+
+      input[type="search"] {
+        flex: 1;
+      }
+
+      button {
+        cursor: pointer;
+        color: #fff;
+        background: #176c55;
+        border: 1px solid #28866a;
+      }
+
+      button:hover {
+        background: #228766;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+        gap: 12px;
+      }
+
+      .factory-card {
+        display: block;
+        width: 100%;
+        text-align: right;
+        background: #20313a;
+        border: 1px solid #344c50;
+        border-radius: 15px;
+        padding: 15px;
+      }
+
+      .factory-card.active {
+        background: #184d3e;
+        border-color: #40ae83;
+      }
+
+      .factory-card strong {
+        display: block;
+        margin-bottom: 6px;
+      }
+
+      .factory-card small {
+        display: block;
+        color: #b5cdc6;
+      }
+
+      .panel {
+        margin-top: 20px;
+        background: #1c2b35;
+        border: 1px solid #34464f;
+        border-radius: 17px;
+        padding: 17px;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+        margin-top: 12px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 550px;
+      }
+
+      th,
+      td {
+        padding: 12px;
+        border-bottom: 1px solid #34444b;
+        text-align: right;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+
+      th {
+        color: #70d7aa;
+      }
+
+      td.value {
+        font-weight: bold;
+        direction: auto;
+        unicode-bidi: plaintext;
+      }
+
+      .message {
+        color: #a7d6c5;
+        margin: 12px 0;
+        font-size: 13px;
+      }
+
+      .notice {
+        margin-top: 18px;
+        padding: 14px;
+        background: #24333d;
+        border-radius: 12px;
+        color: #b6c9c5;
+        font-size: 12px;
+      }
+
+      @media (max-width: 600px) {
+        h1 {
+          font-size: 20px;
+        }
+        header {
+          padding: 18px;
+        }
+        .toolbar input[type="search"] {
+          flex-basis: 100%;
+        }
+        .panel {
+          padding: 12px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <div class="wrap">
+        <h1>🏭 التقرير اليومي للمصانع</h1>
+        <div class="subtitle">ETIHAD INDUSTRIAL DAILY OPERATIONS</div>
+        <div class="subtitle">Executive Direct View — قراءة فقط</div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="toolbar">
+        <input id="reportDate" type="date" aria-label="تاريخ التقرير" />
+
+        <button id="refreshBtn" type="button">تحديث البيانات</button>
+
+        <input
+          id="search"
+          type="search"
+          placeholder="بحث في حقول التقرير"
+          aria-label="بحث"
+        />
+      </div>
+
+      <div id="message" class="message" role="status">
+        جارٍ تجهيز التقرير...
+      </div>
+
+      <div id="factoryCards" class="grid"></div>
+
+      <section class="panel">
+        <h2 id="sectionTitle">البيانات المحفوظة</h2>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>الحقل</th>
+                <th>القيمة</th>
+                <th>آخر تحديث</th>
+              </tr>
+            </thead>
+
+            <tbody id="reportRows"></tbody>
+          </table>
+        </div>
+
+        <div id="resultsMessage" class="message"></div>
+      </section>
+
+      <div class="notice">
+        هذه لوحة اطلاع مستقلة، وتعرض البيانات المحفوظة في قاعدة البيانات للتاريخ
+        المحدد. لا تسمح بالتعديل أو الاعتماد، ولا تعيد احتساب جميع مؤشرات
+        التقرير الأصلي أو توريث القيم غير المحفوظة من الأيام السابقة.
+      </div>
+    </main>
+
+    <script>
+      (() => {
+        "use strict";
+
+        const API =
+          "https://aptamsjgburgubfwamep.supabase.co" +
+          "/functions/v1/executive-report-read";
+
+        const FACTORIES = [
+          ["sugar", "مصنع السكر", "🍚"],
+          ["oil", "مصنع الزيت", "🌻"],
+          ["flour", "مصنع الطحين", "🍞"],
+          ["feed", "مصنع الأعلاف", "🐓"],
+          ["waterfiltration", "معالجة المياه", "💧"],
+          ["powerstation", "محطة الطاقة", "⚡"],
+        ];
+
+        const FIELD_LABELS = {
+          line1_wheat_input: "حنطة مطحونة - الخط A",
+          line2_wheat_input: "حنطة مطحونة - الخط B",
+          line3_wheat_input: "حنطة مطحونة - الخط C",
+          line4_wheat_input: "حنطة مطحونة - الخط D",
+          line5_wheat_input: "حنطة مطحونة - الخط E",
+          line6_wheat_input: "حنطة مطحونة - الخط F",
+          flour_total_f1: "مجموع الطحين F1",
+          flour_total_f3: "مجموع الطحين F3",
+          flour_grand_total: "إجمالي إنتاج الطحين",
+          raw_sunflower_in: "استلام زيت دوار الشمس",
+          raw_olein_in: "استلام الأولين",
+          raw_palm_in: "استلام زيت النخيل",
+        };
+
+        const el = (id) => document.getElementById(id);
+
+        const params = new URLSearchParams(location.hash.replace(/^#/, ""));
+
+        // Secret stays in URL fragment, not in the HTML source.
+        const token = params.get("access") || "";
+
+        let records = [];
+        let selectedFactory = "flour";
+        let loading = false;
+
+        function todayBaghdad() {
+          const parts = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Asia/Baghdad",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          }).formatToParts(new Date());
+
+          const get = (type) => parts.find((x) => x.type === type)?.value || "";
+
+          return `${get("year")}-${get("month")}-${get("day")}`;
+        }
+
+        function formatTime(value) {
+          if (!value) return "—";
+
+          const d = new Date(value);
+
+          return Number.isNaN(d.getTime())
+            ? "—"
+            : d.toLocaleString("ar-IQ", {
+                timeZone: "Asia/Baghdad",
+                dateStyle: "short",
+                timeStyle: "short",
+              });
+        }
+
+        function fieldLabel(name) {
+          return FIELD_LABELS[name] || String(name).replaceAll("_", " ");
+        }
+
+        function render() {
+          const cards = el("factoryCards");
+          const tbody = el("reportRows");
+
+          cards.replaceChildren();
+          tbody.replaceChildren();
+
+          FACTORIES.forEach(([key, name, icon]) => {
+            const subset = records.filter((r) => r.factory === key);
+
+            const button = document.createElement("button");
+
+            button.type = "button";
+            button.className =
+              "factory-card" + (selectedFactory === key ? " active" : "");
+
+            const title = document.createElement("strong");
+            title.textContent = `${icon} ${name}`;
+
+            const meta = document.createElement("small");
+            meta.textContent = `${subset.length} حقل محفوظ`;
+
+            button.append(title, meta);
+
+            button.addEventListener("click", () => {
+              selectedFactory = key;
+              render();
+            });
+
+            cards.appendChild(button);
+          });
+
+          const current = FACTORIES.find((item) => item[0] === selectedFactory);
+
+          el("sectionTitle").textContent = current?.[1] || "التقرير";
+
+          const term = el("search").value.trim().toLowerCase();
+
+          const filtered = records.filter(
+            (row) =>
+              row.factory === selectedFactory &&
+              (!term ||
+                fieldLabel(row.field_name).toLowerCase().includes(term) ||
+                String(row.field_value ?? "")
+                  .toLowerCase()
+                  .includes(term)),
+          );
+
+          const visible = filtered.slice(0, 250);
+
+          visible.forEach((row) => {
+            const tr = document.createElement("tr");
+
+            const label = document.createElement("td");
+            label.textContent = fieldLabel(row.field_name);
+
+            const value = document.createElement("td");
+            value.className = "value";
+            value.textContent = String(row.field_value ?? "—");
+
+            const time = document.createElement("td");
+            time.textContent = formatTime(row.updated_at);
+
+            tr.append(label, value, time);
+            tbody.appendChild(tr);
+          });
+
+          el("resultsMessage").textContent = filtered.length
+            ? `عرض ${visible.length} من ${filtered.length} حقل`
+            : "لا توجد بيانات محفوظة مطابقة لهذا البحث.";
+        }
+
+        async function loadReport() {
+          if (loading) return;
+
+          if (!/^[0-9a-f]{64}$/.test(token)) {
+            el("message").textContent =
+              "الرابط غير مكتمل أو لا يحتوي على مفتاح صالح.";
+            return;
+          }
+
+          loading = true;
+          el("refreshBtn").disabled = true;
+          el("message").textContent = "جارٍ تحميل البيانات من Supabase...";
+
+          try {
+            const response = await fetch(API, {
+              method: "POST",
+              mode: "cors",
+              credentials: "omit",
+              cache: "no-store",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                token,
+                date: el("reportDate").value,
+              }),
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+              throw new Error(
+                response.status === 403
+                  ? "الرابط غير مخول أو تم إيقافه."
+                  : result.error || "فشل جلب التقرير.",
+              );
+            }
+
+            records = result.rows || [];
+
+            el("message").textContent =
+              `بيانات ${result.date} — ` +
+              `${records.length} حقل محفوظ` +
+              (result.truncated ? " — النتائج تتجاوز الحد المتاح." : "");
+
+            render();
+          } catch (error) {
+            records = [];
+            render();
+
+            el("message").textContent = "تعذر عرض التقرير: " + error.message;
+          } finally {
+            loading = false;
+            el("refreshBtn").disabled = false;
+          }
+        }
+
+        el("reportDate").value = todayBaghdad();
+
+        el("refreshBtn").addEventListener("click", loadReport);
+
+        el("reportDate").addEventListener("change", loadReport);
+
+        el("search").addEventListener("input", render);
+
+        loadReport();
+      })();
+    </script>
+  </body>
+</html>
