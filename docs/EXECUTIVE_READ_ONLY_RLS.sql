@@ -1,14 +1,18 @@
 -- EXECUTIVE DIRECT VIEWER: optional, manually reviewed read-only RLS guard
 --
 -- DO NOT RUN until:
---   1. The dedicated Supabase Auth user exists exactly as gm.viewer@etihad.local,
---      its public.users profile is executive/all/active, and its UUID matches.
+--   1. Identify the EXISTING Executive account in auth.users and public.users.
+--      It must be active, role executive, factory all, with matching Auth UUID.
+--   1a. Replace 00000000-0000-0000-0000-000000000000 below with its actual Auth UUID.
+--      Do not create a new user.
 --   2. All public tables with RLS OFF are audited and secured.
 --   3. Writable SECURITY DEFINER RPC functions and storage policies are audited.
 --
 -- This script does NOT touch SELECT policies, existing permissive policies,
 -- existing employee roles, or any data rows. It installs RESTRICTIVE
 -- write guards on *every currently RLS-enabled public table*.
+-- IMPORTANT: guards affect ALL login sessions of this same Executive account,
+-- including normal password login, not just the secret-link sessions.
 --
 -- NOTE: the Supabase SQL Editor executes as an elevated role which can bypass RLS;
 -- test restrictions with a real authenticated viewer account.
@@ -24,8 +28,17 @@ SET search_path = ''
 AS $fn$
     SELECT
       auth.uid() IS NOT NULL
-      AND lower(coalesce(auth.jwt() ->> 'email', '')) = 'gm.viewer@etihad.local'
+      AND auth.uid() = '00000000-0000-0000-0000-000000000000'::uuid
 $fn$;
+
+-- Fail before any policy changes if the Auth UUID placeholder is unchanged.
+DO $verify_target$
+BEGIN
+  IF pg_get_functiondef('public.dr_is_direct_executive_viewer()'::regprocedure)
+     LIKE '%00000000-0000-0000-0000-000000000000%' THEN
+    RAISE EXCEPTION 'Replace the Executive Auth UUID placeholder before applying policies';
+  END IF;
+END $verify_target$;
 
 REVOKE ALL ON FUNCTION public.dr_is_direct_executive_viewer() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.dr_is_direct_executive_viewer() TO authenticated;
