@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex,nofollow" />
+  <meta name="theme-color" content="#145A46" />
+  <title>فتح التقرير الأصلي | Etihad Daily Report</title>
+  <link rel="icon" href="./icons/icon-192.png" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#17392e,#111e2b);color:#f5fcf9;font-family:Tahoma,Arial,sans-serif;text-align:center}
+    main{width:min(420px,100%);padding:30px 24px;border:1px solid #44665b;border-radius:22px;background:#203830;box-shadow:0 20px 60px #0004}
+    h1{font-size:22px;margin:10px 0}p{line-height:1.8;color:#bdd9ce;margin:8px 0} .icon{font-size:48px}
+    button{margin-top:20px;background:#238365;border:0;border-radius:10px;padding:12px 24px;color:white;font:inherit;cursor:pointer}
+    button[hidden]{display:none}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="icon" aria-hidden="true">🏭</div>
+    <h1>التقرير اليومي للمصانع</h1>
+    <p id="status" role="status">جارٍ التحقق من رابط المدير وفتح التطبيق الأصلي...</p>
+    <button id="retry" type="button" hidden>إعادة المحاولة</button>
+  </main>
+<script>
+(() => {
+  "use strict";
+  const URL = "https://aptamsjgburgubfwamep.supabase.co";
+  const PUBLIC_KEY = "sb_publishable_q0VgF-S8RkmWdRUvA9pQMQ_nDrLa28F";
+  const API = URL + "/functions/v1/executive-full-session";
+  const status = document.getElementById("status");
+  const retryButton = document.getElementById("retry");
+  const supabaseClient = window.supabase.createClient(URL, PUBLIC_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+  });
+
+  // The long-lived link secret is in the URL fragment only: browsers do not
+  // include it in HTTP requests to Cloudflare.
+  const params = new URLSearchParams(location.hash.slice(1));
+  const token = params.get("access") || "";
+
+  // Remove it from browser history after extraction; users can keep the
+  // original shared link or saved shortcut for future access.
+  history.replaceState(null, "", location.pathname + location.search);
+
+  async function openReport() {
+    retryButton.hidden = true;
+    if (!/^[0-9a-f]{64}$/.test(token)) {
+      status.textContent = "الرابط السري مفقود أو غير صالح.";
+      return;
+    }
+
+    if (!window.supabase) {
+      status.textContent = "تعذّر تحميل مكتبة تسجيل الدخول.";
+      retryButton.hidden = false;
+      return;
+    }
+
+    status.textContent = "جارٍ التحقق من صلاحية الرابط...";
+    try {
+      const response = await fetch(API, {
+        method: "POST",
+        mode: "cors",
+        credentials: "omit",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.token_hash) {
+        throw new Error(
+          response.status === 403
+            ? "هذا الرابط غير صالح أو تم إيقافه."
+            : "لم يتم تفعيل الدخول الكامل بعد، أو تعذّر الاتصال بالخادم."
+        );
+      }
+
+      status.textContent = "جارٍ فتح حساب العرض التنفيذي...";
+      const { data, error } = await supabaseClient.auth.verifyOtp({
+        token_hash: payload.token_hash,
+        type: "magiclink"
+      });
+      if (error || !data?.session) {
+        throw new Error("تعذّر إنشاء جلسة المدير. تحقق من إعدادات الحساب التنفيذي.");
+      }
+
+      // A normal executive session now exists for the original application.
+      // All its usual read-only UI and Supabase RLS policies remain in force.
+      location.replace("./index.html");
+    } catch (error) {
+      console.error("Executive gateway failed:", error);
+      status.textContent = error?.message || "تعذّر فتح التقرير.";
+      retryButton.hidden = false;
+    }
+  }
+
+  retryButton.addEventListener("click", openReport);
+  openReport();
+})();
+</script>
+</body>
+</html>
