@@ -1,58 +1,79 @@
-# Executive full-app link — staging and activation
+# Executive full-app link — reuse the EXISTING Executive account
 
-This change adds a **separate full-application login gateway**. It opens the existing `index.html` UI (including charts, navigation and archive), rather than replacing it with the limited `executive-view.html` table page.
+**User choice:** Do not create any new Supabase Auth users. The secret link must authenticate the existing `Executive` account and open the original `index.html` app, with all its charts, navigation, and original styling.
 
-## Files
+## Components
 
-- `executive-app.html` — browser entrypoint: `/executive-app.html#access=TOKEN`.
-- `supabase/functions/executive-full-session/index.ts` — server-side secret validation and temporary Magic Link OTP creation.
-- **Existing `index.html`, `login.html`, and `executive-view.html` remain unchanged.**
+- `executive-app.html`: gateway URL `/executive-app.html#access=EXISTING_TOKEN`.
+- `supabase/functions/executive-full-session/index.ts`: validates the same secret in the existing `executive_access_links` table, creates an ephemeral Auth Magic Link hash for the **existing** Executive email, and returns it to the gateway for one-time exchange.
+- `index.html`, `login.html`, `executive-view.html`: unchanged.
+- `docs/EXECUTIVE_READ_ONLY_RLS.sql`: deny-write policies targeted to exact existing Executive Auth UUID; **do not execute with placeholder**.
+- `docs/EXECUTIVE_STORAGE_READ_ONLY_RLS.sql`: deny Storage writes to same Auth UUID.
 
-## HARD STOP — read-only needs database enforcement
+## IMPORTANT trade-off: existing identity means existing permissions
 
-The existing `executive` role visually calls `applyReadOnlyMode()`, but front-end read-only controls alone are **not authorization**.
+Every session for the existing Executive user has the same `auth.uid()`, whether authenticated by password or by the secret link. PostgreSQL RLS cannot distinguish those sessions merely by their login method. Therefore, adding deny-write policies for this account affects **all its sessions**, including regular login. This is acceptable **only if the existing account is intended to be read-only already**. If the account needs to write some records, stop and use a different identity or implement a separate signed-claims model.
 
-**Do NOT enable `DR_EXECUTIVE_FULL_LOGIN_ENABLED=true`** until all write surfaces (including `daily_reports`, `field_history`, `section_approvals`, `note_images`, storage, privileged RPC functions, and any other writable tables and APIs exposed to this account) have been audited and verified to deny mutations from the dedicated executive account. Keep the dedicated account separate from any human executive/admin account.
+A permanent link is a transferable credential: anyone who obtains it can sign in to the full Executive account. If compromised, deactivate the link **and** revoke active Auth sessions. Disabling the link alone does not end previously issued sessions.
 
-The safest approach is to assign an Auth user and a stable dedicated `public.users` row whose role is `executive` and factory is `all`, then enforce **deny writes at the database/RPC/storage level** for that exact Auth UUID. Do not grant it a service-role key. Be careful about existing permissive RLS policies; an additional permissive policy cannot override existing permits. Use restrictive policies or explicit equivalent server-side checks after inspecting current policies.
+## Obtain EXISTING account identity — read only
 
-### Read-only audit (run in Supabase SQL Editor)
+Run in Supabase SQL Editor, do not share passwords, tokens, or server keys:
 
 ```sql
-SELECT schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check
-FROM pg_policies
-WHERE schemaname = 'public'
-ORDER BY tablename, policyname;
+SELECT a.id AS auth_user_id,
+       a.email,
+       u.name,
+       u.role,
+       u.factory,
+       u.is_active,
+       (u.id = a.id) AS id_matches
+FROM auth.users AS a
+JOIN public.users AS u
+  ON lower(u.email) = lower(a.email)
+WHERE lower(u.role) = 'executive'
+ORDER BY a.email;
 ```
 
-Also enumerate deployed user-written RPCs, storage bucket policies, and functions that use SECURITY DEFINER. Test with the dedicated account (not with the service-role key): reads should succeed; writes, approvals, deletes, file uploads, and privileged RPCs should be rejected. Confirm the full app loads and its calculated dashboards render.
+Pick the existing shared Executive account (not an employee's personal executive account). It must have `role = executive`, `factory = all`, `is_active = true`, and `id_matches = true`. If not, resolve the mismatch before proceeding.
 
-### Secrets and deployment
+## Database security (manual; no effect on production until executed)
 
-1. Create a dedicated Supabase Auth user, e.g. `gm.viewer@etihad.local`, with a **strong random credential** not distributed to users. Confirm `public.users.id` is the matching Auth UUID; `email` matches; `role='executive'`, `factory='all'`, `is_active=true`. Never reuse an admin or a real employee's executive account.
-2. Deploy the Edge Function `executive-full-session` from `supabase/functions/executive-full-session/index.ts` with **Verify JWT disabled only for this function** (the function checks the secret itself).
-3. Configure Edge Function secrets: `DR_EXECUTIVE_DIRECT_EMAIL=gm.viewer@etihad.local`, `DR_SUPABASE_SECRET_KEY` with a service key *on the server only*. Alternatively, this function recognizes the Supabase-provided `SUPABASE_SERVICE_ROLE_KEY` if present.
-4. **Initially leave `DR_EXECUTIVE_FULL_LOGIN_ENABLED` unset/false.** Once database-level deny-write restrictions are tested, set `DR_EXECUTIVE_FULL_LOGIN_ENABLED=true`.
-5. Reuse an active token from the existing `executive_access_links` table. Do not paste any token into Git or issue trackers. The executive link is `https://report.etihad-operations.com/executive-app.html#access=YOUR_EXISTING_TOKEN`.
-6. Deploy the static `executive-app.html` file to Cloudflare only after validation. Opening the link creates a normal Supabase Auth session for the dedicated account and redirects to the original `index.html` app; future visits from the device may use its persisted Auth session.
+The existing front-end `executive` role calls `applyReadOnlyMode()`; that is UI only and not a DB security guarantee. Audit all existing writing paths (RLS, storage, SECURITY DEFINER RPCs, application endpoints). Some policies for `note_images` and storage allow authenticated writes broadly.
 
-### Important limitations
+After confirming this shared Executive account should be read-only in **all** contexts:
 
-- Anyone with the fixed secret can sign in as the dedicated viewer, and access persists while the secret remains active.
-- Revoking an `executive_access_links` entry prevents **new** sessions, but does not invalidate sessions already issued. If a device is lost or the link leaks, also revoke the dedicated user's Auth sessions and rotate the secret. Supabase JWT access tokens can remain valid until expiry.
-- GitHub/Cloudflare deployment of HTML alone is not enough: the Edge Function, dedicated Auth account, RLS/RPC/storage deny-write rules, and server secrets are required.
-- `Origin` is a secondary browser guard, **not** authentication. Keep the token long and random and monitor abuse/rate-limit at infrastructure level.
-- Do not use the shortcut under an existing administrative browser session unless replacing the session is intended; login via this gateway switches the device's Supabase Auth session to the dedicated executive viewer.
-- The app's existing `executive` mode makes inputs read-only in UI, but some dashboard computation code may still attempt to write. Such writes must be denied by database security and should be checked for user-facing console errors.
-- Using a long-lived secret URL is less safe than device-bound authentication. Treat the URL as a password.
+1. Open `docs/EXECUTIVE_READ_ONLY_RLS.sql` and replace the single UUID placeholder `00000000-0000-0000-0000-000000000000` in the `auth.uid()` comparison with the actual `auth_user_id`. The guard fails if the actual function still contains the placeholder. Execute this SQL only after checking all target tables.
+2. Execute `docs/EXECUTIVE_STORAGE_READ_ONLY_RLS.sql` to restrict INSERT/UPDATE/DELETE to the same account in `storage.objects`.
+3. Verify the Executive session can read all expected factory dashboards and archives but cannot mutate `daily_reports`, `field_history`, `section_approvals`, `note_images`, storage objects or call any privileged write RPC. Test using the real account (not service-role SQL Editor). Audit SECURITY DEFINER RPCs separately because elevated functions can bypass RLS.
+4. Check whether the app's normal Executive read-only workflow performs any incidental writes (e.g. `user_versions`). Expect failures for those writes under deny-all; adapt only if needed and verified safe.
 
-### Acceptance checklist
+## Deploy and enable
 
-- [ ] Existing login, original report, archiving, approvals unaffected.
-- [ ] Without token and with revoked token: gateway refuses.
-- [ ] Valid token with flag disabled: gateway refuses.
-- [ ] Dedicated executive reads all allowed data and charts in original `index.html`.
-- [ ] Dedicated executive **cannot** INSERT/UPDATE/DELETE on any protected table; no approval or storage mutation is possible.
-- [ ] Existing employee and admin accounts continue normal work.
-- [ ] Secret revocation + Auth session revocation tested.
-- [ ] Mobile PWA icon opens the original dashboard correctly.
+1. Set Edge Function secret `DR_EXECUTIVE_DIRECT_EMAIL` to the **existing Executive email** shown by the SQL query; no new Auth account is created.
+2. Set `DR_SUPABASE_SECRET_KEY` server-side to a Supabase secret/service-role key (or use the built-in `SUPABASE_SERVICE_ROLE_KEY` when present). Never put this key in GitHub or browser code.
+3. Deploy the `executive-full-session` Edge Function, with **Verify JWT disabled for this function only**, since it checks the static secret itself.
+4. Keep `DR_EXECUTIVE_FULL_LOGIN_ENABLED` absent or `false` until all authorization tests pass. Then set it to `true`.
+5. Merge the draft PR only after review. Publish `executive-app.html` to the existing Cloudflare Pages site.
+6. Use the same original secret token from `executive_access_links` and build the new URL: `https://report.etihad-operations.com/executive-app.html#access=ORIGINAL_TOKEN`. Do not paste the secret into chat or tickets.
+7. Open in a fresh browser context. Successful verification establishes a Supabase Auth session for the existing Executive identity and redirects to the original `index.html` UI.
+
+## Remaining risks
+
+- This signs into the **actual existing Executive user**; all users of that identity share access and audit attribution. The fixed link grants identical permissions.
+- Existing sessions can outlive link revocation; revoke Auth sessions separately if necessary. JWT access tokens can remain valid until expiry.
+- Browser `Origin` check is *not* authentication. The secret must remain high entropy and private; add rate limiting, logging, and abuse monitoring.
+- Opening the link on a device already signed in as admin switches the local Supabase Auth session to the Executive account.
+- The Safari/PWA home-screen shortcut must preserve the token-bearing entrypoint; the app's general manifest `start_url: ./` may open the ordinary root instead. Test this behavior on the director's phone before distributing the shortcut.
+- Never assume UI read-only is enough; verify backend write restrictions.
+
+## Acceptance checklist
+
+- [ ] The existing Executive Auth account and public profile match.
+- [ ] The original `index.html` works for this account and displays all charts.
+- [ ] Existing Executive **all sessions** have the intended read-only permissions.
+- [ ] No unauthorized data writes through RPCs, storage, or SQL/API.
+- [ ] A missing, incorrect, or disabled static secret cannot obtain a session.
+- [ ] The valid secret opens the original app without login.
+- [ ] No changes to staff login, archiving, approvals, or records.
+- [ ] Secret and sessions can be revoked when needed.
