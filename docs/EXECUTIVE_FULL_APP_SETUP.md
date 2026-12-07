@@ -35,7 +35,7 @@ WHERE lower(u.role) = 'executive'
 ORDER BY a.email;
 ```
 
-Pick the existing shared Executive account (not an employee's personal executive account). It must have `role = executive`, `factory = all`, `is_active = true`, and `id_matches = true`. If not, resolve the mismatch before proceeding.
+Pick the existing shared Executive account (not an employee's personal executive account). It must have `role = executive`, `factory = all`, `is_active = true`. **Confirmed:** the existing account is `executive@etihad.local` with `auth.users.id = f0883d7e-9937-4cbd-bc38-ee239fa3fa23`, while `public.users.id` differs. Do not modify or force-match those IDs; the current application matches profiles by email.
 
 ## Database security (manual; no effect on production until executed)
 
@@ -43,14 +43,14 @@ The existing front-end `executive` role calls `applyReadOnlyMode()`; that is UI 
 
 After confirming this shared Executive account should be read-only in **all** contexts:
 
-1. Open `docs/EXECUTIVE_READ_ONLY_RLS.sql` and replace the single UUID placeholder `00000000-0000-0000-0000-000000000000` in the `auth.uid()` comparison with the actual `auth_user_id`. The guard fails if the actual function still contains the placeholder. Execute this SQL only after checking all target tables.
+1. `docs/EXECUTIVE_READ_ONLY_RLS.sql` now targets the **confirmed** Auth UUID and verifies the linked Executive email/role/factory before applying any policy. **Do not alter the `public.users.id` value.** Execute it only after reviewing the list of affected tables and the fact that every session using the current Executive account becomes read-only.
 2. Execute `docs/EXECUTIVE_STORAGE_READ_ONLY_RLS.sql` to restrict INSERT/UPDATE/DELETE to the same account in `storage.objects`.
 3. Verify the Executive session can read all expected factory dashboards and archives but cannot mutate `daily_reports`, `field_history`, `section_approvals`, `note_images`, storage objects or call any privileged write RPC. Test using the real account (not service-role SQL Editor). Audit SECURITY DEFINER RPCs separately because elevated functions can bypass RLS.
 4. Check whether the app's normal Executive read-only workflow performs any incidental writes (e.g. `user_versions`). Expect failures for those writes under deny-all; adapt only if needed and verified safe.
 
 ## Deploy and enable
 
-1. Set Edge Function secret `DR_EXECUTIVE_DIRECT_EMAIL` to the **existing Executive email** shown by the SQL query; no new Auth account is created.
+1. Configure Edge Function secrets **on the server only**: `DR_EXECUTIVE_DIRECT_EMAIL=executive@etihad.local` and `DR_EXECUTIVE_DIRECT_AUTH_UID=f0883d7e-9937-4cbd-bc38-ee239fa3fa23`. The gateway validates these against the Auth user and public profile by email. No new Auth account is created.
 2. Set `DR_SUPABASE_SECRET_KEY` server-side to a Supabase secret/service-role key (or use the built-in `SUPABASE_SERVICE_ROLE_KEY` when present). Never put this key in GitHub or browser code.
 3. Deploy the `executive-full-session` Edge Function, with **Verify JWT disabled for this function only**, since it checks the static secret itself.
 4. Keep `DR_EXECUTIVE_FULL_LOGIN_ENABLED` absent or `false` until all authorization tests pass. Then set it to `true`.
@@ -69,7 +69,7 @@ After confirming this shared Executive account should be read-only in **all** co
 
 ## Acceptance checklist
 
-- [ ] The existing Executive Auth account and public profile match.
+- [x] The existing Executive Auth email and public profile match by email (their independent UUIDs differ, which this gateway now handles).
 - [ ] The original `index.html` works for this account and displays all charts.
 - [ ] Existing Executive **all sessions** have the intended read-only permissions.
 - [ ] No unauthorized data writes through RPCs, storage, or SQL/API.
