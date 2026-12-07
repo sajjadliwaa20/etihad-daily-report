@@ -2,9 +2,10 @@
 --
 -- DO NOT RUN until:
 --   1. Identify the EXISTING Executive account in auth.users and public.users.
---      It must be active, role executive, factory all, with matching Auth UUID.
---   1a. Replace 00000000-0000-0000-0000-000000000000 below with its actual Auth UUID.
---      Do not create a new user.
+--      It must be active, role executive, factory all. In this project,
+--      public.users.id is DIFFERENT from auth.users.id; this is expected
+--      for the current app's email-based profile lookup. Do not edit either ID.
+--   1a. Existing Executive Auth UUID was verified from the SQL result.
 --   2. All public tables with RLS OFF are audited and secured.
 --   3. Writable SECURITY DEFINER RPC functions and storage policies are audited.
 --
@@ -19,6 +20,24 @@
 
 BEGIN;
 
+-- Ensure the exact CURRENT shared Executive identity still exists.
+-- Deliberately join public.users by email, NOT by public.users.id.
+DO $check_identity$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM auth.users a
+    JOIN public.users u ON lower(u.email) = lower(a.email)
+    WHERE a.id = 'f0883d7e-9937-4cbd-bc38-ee239fa3fa23'::uuid
+      AND lower(a.email) = 'executive@etihad.local'
+      AND u.role = 'executive'
+      AND u.factory = 'all'
+      AND u.is_active IS TRUE
+  ) THEN
+    RAISE EXCEPTION 'Existing Executive account identity/role changed; abort';
+  END IF;
+END $check_identity$;
+
 CREATE OR REPLACE FUNCTION public.dr_is_direct_executive_viewer()
 RETURNS boolean
 LANGUAGE sql
@@ -28,17 +47,8 @@ SET search_path = ''
 AS $fn$
     SELECT
       auth.uid() IS NOT NULL
-      AND auth.uid() = '00000000-0000-0000-0000-000000000000'::uuid
+      AND auth.uid() = 'f0883d7e-9937-4cbd-bc38-ee239fa3fa23'::uuid
 $fn$;
-
--- Fail before any policy changes if the Auth UUID placeholder is unchanged.
-DO $verify_target$
-BEGIN
-  IF pg_get_functiondef('public.dr_is_direct_executive_viewer()'::regprocedure)
-     LIKE '%00000000-0000-0000-0000-000000000000%' THEN
-    RAISE EXCEPTION 'Replace the Executive Auth UUID placeholder before applying policies';
-  END IF;
-END $verify_target$;
 
 REVOKE ALL ON FUNCTION public.dr_is_direct_executive_viewer() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.dr_is_direct_executive_viewer() TO authenticated;
