@@ -8,6 +8,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVER_KEY = Deno.env.get("DR_SUPABASE_SECRET_KEY") ||
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const EXECUTIVE_EMAIL = (Deno.env.get("DR_EXECUTIVE_DIRECT_EMAIL") || "").trim().toLowerCase();
+const EXECUTIVE_AUTH_UID = (Deno.env.get("DR_EXECUTIVE_DIRECT_AUTH_UID") || "").trim();
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
@@ -44,7 +45,8 @@ Deno.serve(async request => {
     return reply({ error: "Forbidden" }, 403);
   }
 
-  if (!SUPABASE_URL || !SERVER_KEY || !EXECUTIVE_EMAIL) {
+  if (!SUPABASE_URL || !SERVER_KEY || EXECUTIVE_EMAIL !== "executive@etihad.local" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(EXECUTIVE_AUTH_UID)) {
     console.error("Executive login server configuration missing");
     return reply({ error: "Not configured" }, 503);
   }
@@ -79,11 +81,13 @@ Deno.serve(async request => {
     }
     if (!access) return reply({ error: "Access denied" }, 403);
 
+    // The public.users.id may not match auth.users.id in this project.
+    // Use the configured Auth UUID and independently verify the exact email and profile.
     // The fixed secret authenticates only the configured EXISTING shared Executive account;
     // never use an administrator or an employee's personal account.
     const { data: profile, error: profileError } = await admin
       .from("users")
-      .select("id,email,role,factory,is_active")
+      .select("email,role,factory,is_active")
       .eq("email", EXECUTIVE_EMAIL)
       .eq("role", "executive")
       .eq("is_active", true)
@@ -95,7 +99,7 @@ Deno.serve(async request => {
     }
 
     const { data: authRecord, error: authError } =
-      await admin.auth.admin.getUserById(profile.id);
+      await admin.auth.admin.getUserById(EXECUTIVE_AUTH_UID);
     if (
       authError ||
       !authRecord.user ||
