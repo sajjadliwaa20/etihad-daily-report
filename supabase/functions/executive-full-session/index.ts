@@ -1,5 +1,5 @@
-// Executive full-app link: dedicated, read-only Auth identity.
-// IMPORTANT: Do not deploy until RLS blocks this account from all writes.
+// Executive full-app link: reuses the EXISTING Executive Auth identity.
+// IMPORTANT: Do not enable until write access is audited and RLS guards are verified for ALL sessions of this existing account.
 // Never expose a Supabase server/secret key to the browser.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -79,8 +79,8 @@ Deno.serve(async request => {
     }
     if (!access) return reply({ error: "Access denied" }, 403);
 
-    // The fixed secret MUST authenticate only a dedicated executive account;
-    // it must never impersonate a personal executive or administrator account.
+    // The fixed secret authenticates only the configured EXISTING shared Executive account;
+    // never use an administrator or an employee's personal account.
     const { data: profile, error: profileError } = await admin
       .from("users")
       .select("id,email,role,factory,is_active")
@@ -90,8 +90,8 @@ Deno.serve(async request => {
       .maybeSingle();
 
     if (profileError || !profile || profile.factory !== "all") {
-      console.error("Dedicated executive account not configured");
-      return reply({ error: "Dedicated account unavailable" }, 503);
+      console.error("Configured existing Executive account not available");
+      return reply({ error: "Existing Executive account unavailable" }, 503);
     }
 
     const { data: authRecord, error: authError } =
@@ -101,7 +101,7 @@ Deno.serve(async request => {
       !authRecord.user ||
       authRecord.user.email?.toLowerCase() !== EXECUTIVE_EMAIL
     ) {
-      return reply({ error: "Dedicated Auth account unavailable" }, 503);
+      return reply({ error: "Existing Executive Auth account unavailable" }, 503);
     }
 
     // A fresh, short-lived, one-use OTP is exchanged in the browser for a
