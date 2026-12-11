@@ -755,60 +755,123 @@
         throw new Error("html2canvas library is not loaded");
       }
 
-      const canvas = await window.html2canvas(report, {
-        scale: 1.5,
-        useCORS: true,
-        backgroundColor: "#ffffff",
-        width: Math.ceil(rect.width),
-        height: Math.ceil(rect.height),
-        logging: false,
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        throw new Error("jsPDF library is not loaded");
+      }
+
+      const pdf = new window.jspdf.jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+        compress: true,
       });
 
-      if (!canvas.width || !canvas.height) {
-        throw new Error("Direct Canvas is empty");
+      const pages = Array.from(report.querySelectorAll(".feed-pdf-page"));
+
+      if (!pages.length) {
+        throw new Error("No report pages found");
       }
 
-      const ctx = canvas.getContext("2d", {
-        willReadFrequently: true,
-      });
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
 
-      if (!ctx) {
-        throw new Error("Canvas context unavailable");
-      }
+      const margin = 8;
+      const maxWidth = pdfWidth - margin * 2;
+      const maxHeight = pdfHeight - 25;
 
-      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      for (let i = 0; i < pages.length; i++) {
+        const page = pages[i];
 
-      let visiblePixels = 0;
+        const canvas = await window.html2canvas(page, {
+          scale: /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+            ? 1
+            : 1.5,
 
-      for (let i = 0; i < pixels.length; i += 40) {
-        if (pixels[i] < 235 || pixels[i + 1] < 235 || pixels[i + 2] < 235) {
-          visiblePixels++;
-        }
-      }
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          logging: false,
 
-      console.log("FEED PDF DIRECT CANVAS:", {
-        width: canvas.width,
-        height: canvas.height,
-        visiblePixels,
-      });
+          onclone: function (clonedDocument) {
+            const clonedReport =
+              clonedDocument.querySelector(".feed-pdf-report");
 
-      if (visiblePixels === 0) {
-        throw new Error("Direct Canvas rendered blank");
-      }
-
-      await html2pdf()
-        .set({
-          margin: [8, 8, 8, 8],
-          filename: "تقرير-مصنع-الأعلاف-" + data.date + ".pdf",
-          image: { type: "jpeg", quality: 0.96 },
-          jsPDF: {
-            unit: "mm",
-            format: "a4",
-            orientation: "portrait",
+            if (clonedReport) {
+              clonedReport.style.visibility = "visible";
+              clonedReport.style.opacity = "1";
+              clonedReport.style.left = "0";
+              clonedReport.style.top = "0";
+              clonedReport.style.zIndex = "1";
+            }
           },
-        })
-        .from(canvas, "canvas")
-        .save();
+        });
+
+        if (!canvas.width || !canvas.height) {
+          throw new Error("Page " + (i + 1) + " canvas is empty");
+        }
+
+        const context = canvas.getContext("2d", {
+          willReadFrequently: true,
+        });
+
+        if (!context) {
+          throw new Error("Canvas context unavailable");
+        }
+
+        const pixels = context.getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        ).data;
+
+        let hasContent = false;
+
+        for (let p = 0; p < pixels.length; p += 40) {
+          if (pixels[p] < 235 || pixels[p + 1] < 235 || pixels[p + 2] < 235) {
+            hasContent = true;
+            break;
+          }
+        }
+
+        if (!hasContent) {
+          throw new Error("Page " + (i + 1) + " rendered blank");
+        }
+
+        if (i > 0) {
+          pdf.addPage();
+        }
+
+        let drawWidth = maxWidth;
+        let drawHeight = (drawWidth * canvas.height) / canvas.width;
+
+        if (drawHeight > maxHeight) {
+          const ratio = maxHeight / drawHeight;
+          drawWidth *= ratio;
+          drawHeight *= ratio;
+        }
+
+        const x = (pdfWidth - drawWidth) / 2;
+
+        pdf.addImage(
+          canvas.toDataURL("image/jpeg", 0.96),
+          "JPEG",
+          x,
+          margin,
+          drawWidth,
+          drawHeight,
+        );
+
+        pdf.setFontSize(9);
+        pdf.setTextColor(120, 130, 135);
+
+        pdf.text(`${i + 1} / ${pages.length}`, pdfWidth / 2, pdfHeight - 5, {
+          align: "center",
+        });
+
+        console.log("FEED PDF PAGE CREATED:", i + 1);
+      }
+
+      pdf.save("تقرير-مصنع-الأعلاف-" + data.date + ".pdf");
     } catch (error) {
       console.error("FEED PDF EXPORT ERROR:", error);
       alert(
