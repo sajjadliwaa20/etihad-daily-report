@@ -662,7 +662,7 @@
     ".feed-pdf-report .feed-pdf-group-legend small{color:#879995!important;}",
     ".feed-pdf-report .feed-pdf-table{width:100%;border-collapse:collapse;table-layout:fixed;direction:rtl;font-size:10px;}",
     ".feed-pdf-report .feed-pdf-table th{background:#176350!important;color:#fff!important;padding:8px 5px;text-align:center;font-weight:700;}",
-    ".feed-pdf-report .feed-pdf-table td{border:1px solid #dbe5e2;padding:7px 5px;text-align:center;color:#253b3a!important;overflow-wrap:anywhere;}",
+    ".feed-pdf-report .feed-pdf-table td{border:1px solid #dbe5e2;padding:7px 5px;text-align:center;color:#253b3a!important;background:#ffffff!important;overflow-wrap:anywhere;}",
     ".feed-pdf-report .feed-pdf-table tr:nth-child(even) td{background:#f7faf9!important;}",
     ".feed-pdf-report .feed-pdf-table tr{page-break-inside:avoid;break-inside:avoid;}",
     ".feed-pdf-report .feed-pdf-total td{background:#e5f1ed!important;font-weight:700;color:#176350!important;}",
@@ -705,8 +705,14 @@
     report.className = "feed-pdf-report";
     report.dir = "rtl";
     report.innerHTML = renderReport(data);
+
     report.style.cssText =
-      "position:absolute;left:0;top:0;z-index:2147483640;background:#fff;width:190mm;max-width:none;";
+      "position:absolute;left:0;top:0;" +
+      "width:190mm;max-width:none;" +
+      "background:#ffffff;" +
+      "visibility:hidden;" +
+      "pointer-events:none;z-index:-1;";
+
     var style = document.createElement("style");
     style.textContent = pdfStyle;
     document.head.appendChild(style);
@@ -748,8 +754,6 @@
       if (typeof window.html2canvas !== "function") {
         throw new Error("html2canvas library is not loaded");
       }
-
-      const rect = report.getBoundingClientRect();
 
       const canvas = await window.html2canvas(report, {
         scale: 1.5,
@@ -805,8 +809,6 @@
         })
         .from(canvas, "canvas")
         .save();
-
-      await worker.save();
     } catch (error) {
       console.error("FEED PDF EXPORT ERROR:", error);
       alert(
