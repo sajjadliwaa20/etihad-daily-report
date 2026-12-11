@@ -362,6 +362,249 @@
     );
   }
 
+  function materialsDashboard(groups, consumption) {
+    const colors = [
+      "#147d64",
+      "#367db4",
+      "#c99028",
+      "#8559a7",
+      "#b6654d",
+      "#299f96",
+    ];
+
+    // استخراج المواد بصورة منفردة دون مسميات المجموعات
+    const items = groups.flatMap((group) =>
+      group.items.map((item) => ({
+        name: item.name,
+        value: item.value,
+      })),
+    );
+
+    // ترتيب المواد من الأعلى استهلاكاً إلى الأقل
+    items.sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+
+    const recorded = items.filter(
+      (item) => item.value !== null && item.value >= 0,
+    );
+
+    const maxValue = Math.max(1, ...recorded.map((item) => item.value));
+
+    const topMaterial = recorded.find((item) => item.value > 0);
+
+    let html =
+      '<div class="feed-pdf-material-summary">' +
+      "<div>" +
+      "<span>إجمالي الاستهلاك</span>" +
+      "<strong>" +
+      fmt(consumption) +
+      " طن</strong>" +
+      "</div>" +
+      "<div>" +
+      "<span>المادة الأعلى استهلاكاً</span>" +
+      "<strong>" +
+      (topMaterial ? escapeHtml(topMaterial.name) : "—") +
+      "</strong>" +
+      "</div>" +
+      "</div>";
+
+    html += '<div class="feed-pdf-material-grid">';
+
+    items.forEach((item, index) => {
+      const width =
+        item.value === null ? 0 : Math.max(0, (item.value / maxValue) * 100);
+
+      const percentage =
+        item.value === null || !consumption
+          ? "غير مسجل"
+          : ((item.value / consumption) * 100).toFixed(1) +
+            "% من إجمالي الاستهلاك";
+
+      const color = colors[index % colors.length];
+
+      html +=
+        '<div class="feed-pdf-material-card">' +
+        '<div class="feed-pdf-material-top">' +
+        "<strong>" +
+        escapeHtml(item.name) +
+        "</strong>" +
+        "<b>" +
+        fmt(item.value) +
+        " <small>طن</small>" +
+        "</b>" +
+        "</div>" +
+        '<div class="feed-pdf-material-track">' +
+        '<div style="width:' +
+        width.toFixed(1) +
+        "%;background:" +
+        color +
+        '"></div>' +
+        "</div>" +
+        '<small class="feed-pdf-material-share">' +
+        percentage +
+        "</small>" +
+        "</div>";
+    });
+
+    html += "</div>";
+
+    return html;
+  }
+
+  async function captureFeedCumulative(reportDate) {
+    let state = window.feedCumulativeState;
+
+    // التأكد من أن المخطط يخص تاريخ التقرير المختار
+    if (
+      (!state || state.reportDate !== reportDate || !state.chart) &&
+      typeof window.loadFeedProductionHistory === "function"
+    ) {
+      await window.loadFeedProductionHistory();
+      state = window.feedCumulativeState;
+    }
+
+    if (
+      !state ||
+      state.reportDate !== reportDate ||
+      !state.chart ||
+      typeof window.Chart !== "function"
+    ) {
+      throw new Error(
+        "المخطط التراكمي غير جاهز. انتظر تحميل المخطط ثم أعد التصدير.",
+      );
+    }
+
+    // نسخ بيانات المخطط الفعلي الموجود بالموقع
+    const source = state.chart.data;
+
+    const labels = [...source.labels];
+
+    const values = source.datasets[0].data.map(Number);
+
+    if (!labels.length) {
+      return null;
+    }
+
+    if (labels.length !== values.length) {
+      throw new Error("بيانات المخطط التراكمي غير متطابقة");
+    }
+
+    // إنشاء مخطط مناسب لخلفية PDF البيضاء
+    const canvas = document.createElement("canvas");
+
+    canvas.width = 1100;
+    canvas.height = 360;
+
+    const chart = new window.Chart(canvas.getContext("2d"), {
+      type: "line",
+
+      data: {
+        labels: labels,
+
+        datasets: [
+          {
+            label: "الإنتاج التراكمي",
+            data: values,
+
+            borderColor: "#c79620",
+            backgroundColor: "rgba(34,135,101,0.12)",
+
+            fill: true,
+            tension: 0.35,
+            borderWidth: 3,
+
+            pointRadius: 2.5,
+            pointBackgroundColor: "#c79620",
+          },
+        ],
+      },
+
+      options: {
+        responsive: false,
+        animation: false,
+        devicePixelRatio: 1,
+
+        plugins: {
+          legend: {
+            display: false,
+          },
+        },
+
+        scales: {
+          x: {
+            grid: {
+              color: "#e4ebe9",
+            },
+            ticks: {
+              color: "#526767",
+              maxTicksLimit: 12,
+            },
+          },
+
+          y: {
+            beginAtZero: true,
+
+            grid: {
+              color: "#e4ebe9",
+            },
+
+            ticks: {
+              color: "#526767",
+
+              callback: (value) => Number(value).toLocaleString("en-US"),
+            },
+          },
+        },
+      },
+    });
+
+    const image = canvas.toDataURL("image/png");
+
+    chart.destroy();
+
+    return {
+      image: image,
+      period: getRaw("feedCumulativePeriod"),
+      total: getRaw("feedCumulativeTotal"),
+      average: getRaw("feedCumulativeAverage"),
+      line: getRaw("feedCumulativeLineName"),
+    };
+  }
+
+  function monthlyDashboard(chart) {
+    if (!chart) {
+      return (
+        '<section class="feed-pdf-section">' +
+        "<h2>الإنتاج التراكمي الشهري</h2>" +
+        '<div class="feed-pdf-empty">' +
+        "لا توجد أيام مكتملة لعرض الإنتاج التراكمي." +
+        "</div></section>"
+      );
+    }
+
+    return (
+      '<section class="feed-pdf-section">' +
+      "<h2>الإنتاج التراكمي الشهري</h2>" +
+      '<p class="feed-pdf-section-sub">' +
+      escapeHtml(chart.period) +
+      "</p>" +
+      '<div class="feed-pdf-monthly-kpis">' +
+      "<span>الإجمالي التراكمي: <b>" +
+      escapeHtml(chart.total) +
+      " طن</b></span>" +
+      "<span>المتوسط اليومي: <b>" +
+      escapeHtml(chart.average) +
+      " طن</b></span>" +
+      "<span>الخط المعروض: <b>" +
+      escapeHtml(chart.line) +
+      "</b></span>" +
+      "</div>" +
+      '<img class="feed-pdf-monthly-image" src="' +
+      chart.image +
+      '" alt="الإنتاج التراكمي الشهري">' +
+      "</section>"
+    );
+  }
+
   function buildDetailedLineTable(lines) {
     return (
       '<table class="feed-pdf-table"><thead><tr>' +
@@ -533,12 +776,14 @@
     );
   }
 
-  function renderReport(data) {
-    var chartNote =
+  function renderReport(data, cumulative) {
+    const chartNote =
       data.gross !== null
         ? "الإنتاج حسب الخطوط الستة — طن يومياً"
         : "لا توجد بيانات إنتاج خطوط مسجلة";
-    var firstPage =
+
+    // الصفحة الأولى: المؤشرات والمخططات
+    const firstPage =
       '<article class="feed-pdf-page">' +
       reportHeader(data.date, "EXECUTIVE OPERATIONS DASHBOARD") +
       '<div class="feed-pdf-kpi-grid">' +
@@ -556,32 +801,41 @@
       "</p>" +
       '<div class="feed-pdf-chart">' +
       lineBars(data.lines) +
-      "</div></section>" +
+      "</div>" +
+      "</section>" +
       '<section class="feed-pdf-section">' +
       "<h2>توزيع الإنتاج حسب النوبة</h2>" +
       shiftChart(data.lines) +
       "</section>" +
+      monthlyDashboard(cumulative) +
+      reportFooter(data.date) +
+      "</article>";
+
+    // الصفحة الثانية: استهلاك كل مادة
+    const materialsPage =
+      '<article class="feed-pdf-page">' +
+      reportHeader(data.date, "INDIVIDUAL RAW MATERIAL CONSUMPTION") +
       '<section class="feed-pdf-section">' +
-      "<h2>تركيبة استهلاك المواد الخام</h2>" +
-      materialsChart(data.groups, data.consumption || 0) +
+      "<h2>استهلاك المواد الخام — حسب كل مادة</h2>" +
+      materialsDashboard(data.groups, data.consumption) +
       "</section>" +
       reportFooter(data.date) +
       "</article>";
 
-    var secondPage =
+    // الصفحة الثالثة: تفاصيل الإنتاج والمخزون
+    const secondPage =
       '<article class="feed-pdf-page">' +
       reportHeader(data.date, "PRODUCTION & MATERIALS DETAIL") +
-      '<section class="feed-pdf-section"><h2>إنتاج خطوط الأعلاف حسب النوبات</h2>' +
+      '<section class="feed-pdf-section">' +
+      "<h2>إنتاج خطوط الأعلاف حسب النوبات</h2>" +
       buildDetailedLineTable(data.lines) +
       "</section>" +
-      '<div class="feed-pdf-two-col">' +
-      '<section class="feed-pdf-section"><h2>استهلاك المواد حسب المجموعات</h2>' +
-      buildGroupsTable(data.groups) +
-      "</section>" +
-      '<section class="feed-pdf-section"><h2>أرصدة المواد الخام</h2>' +
+      '<section class="feed-pdf-section">' +
+      "<h2>أرصدة المواد الخام</h2>" +
       buildStockTable(data.stock) +
-      "</section></div>" +
-      '<section class="feed-pdf-section"><h2>ملخص تشغيل البريمكس</h2>' +
+      "</section>" +
+      '<section class="feed-pdf-section">' +
+      "<h2>ملخص تشغيل البريمكس</h2>" +
       '<div class="feed-pdf-mini-kpis">' +
       "<span>الإنتاج: <b>" +
       fmt(data.premix) +
@@ -592,30 +846,53 @@
       "<span>معدل الإنتاجية: <b>" +
       fmt(data.premixRate) +
       " طن/ساعة</b></span>" +
-      "</div></section>" +
+      "</div>" +
+      "</section>" +
       buildReasons(data.lines) +
       reportFooter(data.date) +
       "</article>";
 
-    var imagesHtml = buildPhotoGallery();
-    var thirdPage =
+    // الصفحة الرابعة: الملاحظات والصور
+    const imagesHtml = buildPhotoGallery();
+
+    const notesPage =
       data.notes.length || imagesHtml
         ? '<article class="feed-pdf-page">' +
           reportHeader(data.date, "NOTES & SUPPORTING EVIDENCE") +
-          '<section class="feed-pdf-section"><h2>الملاحظات التشغيلية والجودة والسلامة</h2>' +
+          '<section class="feed-pdf-section">' +
+          "<h2>الملاحظات التشغيلية والجودة والسلامة</h2>" +
           (data.notes.length
             ? buildNotes(data.notes)
-            : '<div class="feed-pdf-empty">لا توجد ملاحظات مسجلة.</div>') +
+            : '<div class="feed-pdf-empty">' +
+              "لا توجد ملاحظات مسجلة." +
+              "</div>") +
           "</section>" +
           imagesHtml +
           reportFooter(data.date) +
           "</article>"
         : "";
 
-    return firstPage + secondPage + thirdPage;
+    return firstPage + materialsPage + secondPage + notesPage;
   }
 
   var pdfStyle = [
+    ".feed-pdf-report .feed-pdf-monthly-kpis{display:flex;gap:9px;justify-content:space-between;flex-wrap:wrap;padding:9px 11px;background:#f1f7f4!important;border-radius:7px;margin-bottom:8px;font-size:10px;}",
+    ".feed-pdf-report .feed-pdf-monthly-kpis b{color:#155644!important;}",
+    ".feed-pdf-report .feed-pdf-monthly-image{display:block;width:100%;height:auto;background:#fff!important;border:1px solid #e0e9e5;border-radius:7px;}",
+    ".feed-pdf-report .feed-pdf-material-summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px;}",
+    ".feed-pdf-report .feed-pdf-material-summary>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;background:#eaf5f0!important;border-radius:7px;}",
+    ".feed-pdf-report .feed-pdf-material-summary span{color:#54726c!important;}",
+    ".feed-pdf-report .feed-pdf-material-summary strong{color:#125d4c!important;font-size:13px;}",
+    ".feed-pdf-report .feed-pdf-material-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}",
+    ".feed-pdf-report .feed-pdf-material-card{padding:10px 12px;border:1px solid #dce8e3;border-radius:8px;background:#f8faf9!important;}",
+    ".feed-pdf-report .feed-pdf-material-top{display:flex;justify-content:space-between;align-items:center;gap:8px;}",
+    ".feed-pdf-report .feed-pdf-material-top strong{font-size:11px;color:#2b4741!important;}",
+    ".feed-pdf-report .feed-pdf-material-top b{font:700 13px Arial,sans-serif!important;color:#154b3f!important;white-space:nowrap;}",
+    ".feed-pdf-report .feed-pdf-material-top small{font-size:9px;color:#718a84!important;}",
+    ".feed-pdf-report .feed-pdf-material-track{margin:9px 0 5px;height:9px;background:#e8eeeb!important;overflow:hidden;border-radius:9px;}",
+    ".feed-pdf-report .feed-pdf-material-track>div{height:100%;border-radius:9px;}",
+    ".feed-pdf-report .feed-pdf-material-share{font-size:9px;color:#758b84!important;}",
+
     ".feed-pdf-report,.feed-pdf-report *{box-sizing:border-box!important}",
     ".feed-pdf-report{width:190mm;max-width:none!important;background:#fff!important;color:#233548!important;direction:rtl!important;text-align:right!important;font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif!important;font-size:10px!important;line-height:1.5!important;}",
     ".feed-pdf-report *{box-shadow:none!important;text-shadow:none!important;}",
@@ -730,7 +1007,17 @@
     }
 
     try {
-      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      // قراءة بيانات المخطط التراكمي الشهري
+      const cumulative = await captureFeedCumulative(data.date);
+
+      // إنشاء التقرير بالأقسام الجديدة
+      report.innerHTML = renderReport(data, cumulative);
+
+      // انتظار تحميل الخطوط قبل تصوير PDF
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+
       var photos = Array.from(report.querySelectorAll("img"));
       await Promise.all(
         photos.map(function (img) {
