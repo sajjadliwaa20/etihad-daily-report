@@ -83,12 +83,10 @@
             detectSessionInUrl: false,
           },
         });
-
         // The long-lived link secret is in the URL fragment only: browsers do not
         // include it in HTTP requests to Cloudflare.
         const params = new URLSearchParams(location.hash.slice(1));
         const token = params.get("access") || "";
-
         // Remove it from browser history after extraction; users can keep the
         // original shared link or saved shortcut for future access.
         history.replaceState(null, "", location.pathname + location.search);
@@ -99,13 +97,11 @@
             status.textContent = "الرابط السري مفقود أو غير صالح.";
             return;
           }
-
           if (!window.supabase) {
             status.textContent = "تعذّر تحميل مكتبة تسجيل الدخول.";
             retryButton.hidden = false;
             return;
           }
-
           status.textContent = "جارٍ التحقق من صلاحية الرابط...";
           try {
             const response = await fetch(API, {
@@ -124,7 +120,6 @@
                   : "لم يتم تفعيل الدخول الكامل بعد، أو تعذّر الاتصال بالخادم.",
               );
             }
-
             status.textContent = "جارٍ فتح حساب العرض التنفيذي...";
             const { data, error } = await supabaseClient.auth.verifyOtp({
               token_hash: payload.token_hash,
@@ -135,7 +130,6 @@
                 "تعذّر إنشاء جلسة المدير. تحقق من إعدادات الحساب التنفيذي.",
               );
             }
-
             // A normal executive session now exists for the original application.
             // All its usual read-only UI and Supabase RLS policies remain in force.
             location.replace("./index.html");
@@ -145,7 +139,6 @@
             retryButton.hidden = false;
           }
         }
-
         retryButton.addEventListener("click", openReport);
         openReport();
       })();

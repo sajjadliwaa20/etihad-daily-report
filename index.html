@@ -10,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
 
     <link rel="stylesheet" href="css/style.css" />
+<link rel="stylesheet" href="css/feed-pdf-export.css" />
 
     <link rel="apple-touch-icon" href="./icons/icon-192.png">
 
@@ -12488,10 +12489,32 @@ PKF
 
     </div>
 
-    <div class="feed-command-status">
-      <span class="feed-status-dot"></span>
-      <span>التشغيل اليومي</span>
-    </div>
+    
+<div class="feed-report-export-actions">
+
+  <div class="feed-command-status">
+    <span class="feed-status-dot"></span>
+    <span>التشغيل اليومي</span>
+  </div>
+
+  <button
+    type="button"
+    id="exportFeedPdfButton"
+    class="feed-report-export-button"
+    onclick="exportFeedReportPDF()"
+    title="تصدير تقرير مصنع الأعلاف للتاريخ المحدد بصيغة PDF"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <path d="M14 2v6h6"/>
+      <path d="M12 12v6m0 0-3-3m3 3 3-3"/>
+    </svg>
+
+    <span>تصدير تقرير PDF</span>
+  </button>
+
+</div>
+
 
   </div>
 
@@ -20815,7 +20838,7 @@ const value = field.value;
 <script src="login-history.js?v=20261204-2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.3/dist/html2pdf.bundle.min.js"></script>
-
+<script src="js/feed-pdf-export.js"></script>
     <script>
       bootApplication();
     </script>
