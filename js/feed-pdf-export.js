@@ -282,7 +282,9 @@
     var all = totals.reduce(function (sum, value) {
       return sum + value;
     }, 0);
-    var colors = ["#176f55", "#39a787", "#80b8a7"];
+
+    var colors = ["#30d210", "#f59e0b", "#2c2cde"];
+
     var labels = ["الصباحي", "المسائي", "الليلي"];
     return (
       '<div class="feed-pdf-shift-track">' +
@@ -403,21 +405,14 @@
 
   function buildGroupsTable(groups) {
     return (
-      '<table class="feed-pdf-table"><thead><tr><th>المجموعة</th>' +
-      "<th>الاستهلاك (طن)</th><th>العدد المسجل</th></tr></thead><tbody>" +
+      '<table class="feed-pdf-table">' +
+      "<thead><tr>" +
+      "<th>المجموعة</th>" +
+      "<th>الاستهلاك (طن)</th>" +
+      "</tr></thead><tbody>" +
       groups
         .map(function (group) {
-          return tableRow([
-            escapeHtml(group.name),
-            fmt(group.total),
-            String(
-              group.items.filter(function (item) {
-                return item.value !== null;
-              }).length,
-            ) +
-              " من " +
-              group.items.length,
-          ]);
+          return tableRow([escapeHtml(group.name), fmt(group.total)]);
         })
         .join("") +
       "</tbody></table>"
@@ -546,7 +541,6 @@
     var firstPage =
       '<article class="feed-pdf-page">' +
       reportHeader(data.date, "EXECUTIVE OPERATIONS DASHBOARD") +
-      '<div class="feed-pdf-page-intro">ملخص تنفيذي لأهم مؤشرات الإنتاج والاستهلاك والمخزون</div>' +
       '<div class="feed-pdf-kpi-grid">' +
       kpi("إنتاج الأعلاف الإجمالي", data.gross, "طن", "#187657") +
       kpi("إنتاج الأعلاف الصافي", data.net, "طن", "#239f8a") +
