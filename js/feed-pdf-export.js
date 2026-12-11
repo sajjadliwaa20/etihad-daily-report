@@ -745,39 +745,32 @@
         requestAnimationFrame(resolve);
       });
 
-      const worker = html2pdf()
-        .set({
-          margin: [8, 8, 8, 8],
-          filename: "تقرير-مصنع-الأعلاف-" + data.date + ".pdf",
-          image: { type: "jpeg", quality: 0.96 },
-          html2canvas: {
-            scale: /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-              ? 1
-              : 1.7,
-            useCORS: true,
-            backgroundColor: "#ffffff",
-            scrollX: 0,
-            scrollY: 0,
-          },
-          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-          pagebreak: {
-            mode: ["css", "legacy"],
-            avoid: ["tr", ".feed-pdf-kpi", ".feed-pdf-note"],
-          },
-        })
+      if (typeof window.html2canvas !== "function") {
+        throw new Error("html2canvas library is not loaded");
+      }
 
-        .from(report)
-        .toCanvas();
+      const rect = report.getBoundingClientRect();
 
-      const canvas = await worker.get("canvas");
+      const canvas = await window.html2canvas(report, {
+        scale: 1.5,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        width: Math.ceil(rect.width),
+        height: Math.ceil(rect.height),
+        logging: false,
+      });
 
-      if (!canvas || !canvas.width || !canvas.height) {
-        throw new Error("PDF Canvas is empty");
+      if (!canvas.width || !canvas.height) {
+        throw new Error("Direct Canvas is empty");
       }
 
       const ctx = canvas.getContext("2d", {
         willReadFrequently: true,
       });
+
+      if (!ctx) {
+        throw new Error("Canvas context unavailable");
+      }
 
       const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
 
@@ -789,15 +782,29 @@
         }
       }
 
-      console.log("FEED PDF CANVAS CHECK:", {
+      console.log("FEED PDF DIRECT CANVAS:", {
         width: canvas.width,
         height: canvas.height,
         visiblePixels,
       });
 
       if (visiblePixels === 0) {
-        throw new Error("PDF canvas rendered blank");
+        throw new Error("Direct Canvas rendered blank");
       }
+
+      await html2pdf()
+        .set({
+          margin: [8, 8, 8, 8],
+          filename: "تقرير-مصنع-الأعلاف-" + data.date + ".pdf",
+          image: { type: "jpeg", quality: 0.96 },
+          jsPDF: {
+            unit: "mm",
+            format: "a4",
+            orientation: "portrait",
+          },
+        })
+        .from(canvas, "canvas")
+        .save();
 
       await worker.save();
     } catch (error) {
