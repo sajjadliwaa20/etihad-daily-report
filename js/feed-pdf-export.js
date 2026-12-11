@@ -745,7 +745,7 @@
         requestAnimationFrame(resolve);
       });
 
-      await html2pdf()
+      const worker = html2pdf()
         .set({
           margin: [8, 8, 8, 8],
           filename: "تقرير-مصنع-الأعلاف-" + data.date + ".pdf",
@@ -765,8 +765,41 @@
             avoid: ["tr", ".feed-pdf-kpi", ".feed-pdf-note"],
           },
         })
+
         .from(report)
-        .save();
+        .toCanvas();
+
+      const canvas = await worker.get("canvas");
+
+      if (!canvas || !canvas.width || !canvas.height) {
+        throw new Error("PDF Canvas is empty");
+      }
+
+      const ctx = canvas.getContext("2d", {
+        willReadFrequently: true,
+      });
+
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+
+      let visiblePixels = 0;
+
+      for (let i = 0; i < pixels.length; i += 40) {
+        if (pixels[i] < 235 || pixels[i + 1] < 235 || pixels[i + 2] < 235) {
+          visiblePixels++;
+        }
+      }
+
+      console.log("FEED PDF CANVAS CHECK:", {
+        width: canvas.width,
+        height: canvas.height,
+        visiblePixels,
+      });
+
+      if (visiblePixels === 0) {
+        throw new Error("PDF canvas rendered blank");
+      }
+
+      await worker.save();
     } catch (error) {
       console.error("FEED PDF EXPORT ERROR:", error);
       alert(
