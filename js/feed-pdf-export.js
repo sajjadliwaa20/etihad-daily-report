@@ -712,6 +712,16 @@
     document.head.appendChild(style);
     document.body.appendChild(report);
 
+    console.log("FEED PDF DIAGNOSTIC", {
+      htmlLength: report.innerHTML.length,
+      textLength: report.innerText.length,
+      width: report.getBoundingClientRect().width,
+      height: report.getBoundingClientRect().height,
+      pageCount: report.querySelectorAll(".feed-pdf-page").length,
+      visible: getComputedStyle(report).display,
+      html2pdfLoaded: typeof html2pdf !== "undefined",
+    });
+
     var previousLabel = button ? button.innerHTML : "";
     if (button) {
       button.disabled = true;
