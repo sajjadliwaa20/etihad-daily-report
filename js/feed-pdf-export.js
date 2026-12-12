@@ -54,7 +54,6 @@
 
   var noteFields = [
     ["ملاحظات مصنع الأعلاف", "feed_notes"],
-    ["ملاحظات البريمكس", "premix_notes"],
     ["ملاحظات قسم الجودة", "feed_quality_notes"],
     ["ملاحظات السلامة", "feed_safety_notes"],
   ];
@@ -605,6 +604,194 @@
     );
   }
 
+  async function capturePremixCumulative(reportDate) {
+    let state = window.premixCumulativeState;
+
+    // التأكد من أن بيانات المخطط تخص تاريخ التقرير
+    if (
+      !state ||
+      state.currentDate !== reportDate ||
+      !Array.isArray(state.dates) ||
+      !state.dailyProduction
+    ) {
+      if (typeof window.loadPremixCumulativeChart !== "function") {
+        throw new Error("وظيفة تحميل مخطط البريمكس غير متاحة");
+      }
+
+      await window.loadPremixCumulativeChart();
+
+      state = window.premixCumulativeState;
+    }
+
+    if (
+      !state ||
+      state.currentDate !== reportDate ||
+      !Array.isArray(state.dates) ||
+      !state.dailyProduction
+    ) {
+      throw new Error("بيانات المخطط التراكمي للبريمكس غير جاهزة");
+    }
+
+    // في بداية الشهر قد لا توجد أيام إنتاج مكتملة
+    if (state.dates.length === 0) {
+      return null;
+    }
+
+    if (typeof window.Chart !== "function") {
+      throw new Error("Chart.js is not loaded");
+    }
+
+    // اعتماد حساب الإنتاج التراكمي نفسه الموجود بالموقع
+    let cumulative = 0;
+
+    const values = state.dates.map((date) => {
+      cumulative += Number(state.dailyProduction[date]) || 0;
+
+      return Number(cumulative.toFixed(2));
+    });
+
+    const labels = state.dates.map(
+      (date) => date.slice(8, 10) + "/" + date.slice(5, 7),
+    );
+
+    const formatNumber = (value) =>
+      Number(value).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+
+    // رسم مخطط مناسب لخلفية PDF البيضاء
+    const canvas = document.createElement("canvas");
+
+    canvas.width = 1100;
+    canvas.height = 420;
+
+    const chart = new window.Chart(canvas.getContext("2d"), {
+      type: "line",
+
+      data: {
+        labels: labels,
+
+        datasets: [
+          {
+            label: "الإنتاج التراكمي للبريمكس",
+            data: values,
+
+            borderColor: "#c79620",
+            backgroundColor: "rgba(245,197,66,0.12)",
+
+            borderWidth: 3,
+            fill: true,
+            tension: 0.35,
+
+            pointRadius: 3,
+            pointBackgroundColor: "#c79620",
+            pointBorderColor: "#ffffff",
+            pointBorderWidth: 1,
+          },
+        ],
+      },
+
+      options: {
+        responsive: false,
+        animation: false,
+        devicePixelRatio: 1,
+
+        plugins: {
+          legend: {
+            display: false,
+          },
+        },
+
+        scales: {
+          x: {
+            grid: {
+              color: "#e7eeec",
+            },
+            ticks: {
+              color: "#526767",
+              maxTicksLimit: 12,
+            },
+          },
+
+          y: {
+            beginAtZero: true,
+
+            grid: {
+              color: "#e7eeec",
+            },
+
+            ticks: {
+              color: "#526767",
+
+              callback: (value) => Number(value).toLocaleString("en-US"),
+            },
+          },
+        },
+      },
+    });
+
+    let image;
+
+    try {
+      chart.update("none");
+      image = canvas.toDataURL("image/png");
+    } finally {
+      chart.destroy();
+    }
+
+    return {
+      image: image,
+
+      period: getRaw("premixCumulativePeriod"),
+
+      total: formatNumber(cumulative),
+
+      average: formatNumber(cumulative / state.dates.length),
+
+      lastDay: getRaw("premixCumulativeLastDay"),
+    };
+  }
+
+  function premixMonthlyDashboard(chart) {
+    if (!chart) {
+      return (
+        '<section class="feed-pdf-section">' +
+        "<h2>الإنتاج التراكمي الشهري للبريمكس</h2>" +
+        '<div class="feed-pdf-empty">' +
+        "لا توجد أيام إنتاج مكتملة لهذا الشهر." +
+        "</div>" +
+        "</section>"
+      );
+    }
+
+    return (
+      '<section class="feed-pdf-section">' +
+      "<h2>الإنتاج التراكمي الشهري للبريمكس</h2>" +
+      '<p class="feed-pdf-section-sub">' +
+      escapeHtml(chart.period) +
+      "</p>" +
+      '<div class="feed-pdf-monthly-kpis">' +
+      "<span>الإنتاج التراكمي: <b>" +
+      escapeHtml(chart.total) +
+      " طن</b></span>" +
+      "<span>المتوسط اليومي: <b>" +
+      escapeHtml(chart.average) +
+      " طن/يوم</b></span>" +
+      "</div>" +
+      "<img " +
+      'class="feed-pdf-monthly-image" ' +
+      'src="' +
+      chart.image +
+      '" ' +
+      'alt="الإنتاج التراكمي الشهري للبريمكس">' +
+      '<p class="feed-pdf-section-sub">' +
+      escapeHtml(chart.lastDay) +
+      "</p>" +
+      "</section>"
+    );
+  }
+
   function buildDetailedLineTable(lines) {
     return (
       '<table class="feed-pdf-table"><thead><tr>' +
@@ -776,7 +963,7 @@
     );
   }
 
-  function renderReport(data, cumulative) {
+  function renderReport(data, cumulative, premixCumulative) {
     const chartNote =
       data.gross !== null
         ? "الإنتاج حسب الخطوط الستة — طن يومياً"
@@ -790,7 +977,6 @@
       kpi("إنتاج الأعلاف الإجمالي", data.gross, "طن", "#187657") +
       kpi("إنتاج الأعلاف الصافي", data.net, "طن", "#239f8a") +
       kpi("استهلاك المواد الخام", data.consumption, "طن", "#d4a24b") +
-      kpi("إنتاج البريمكس", data.premix, "طن", "#4687b6") +
       kpi("الأعلاف المرتجعة", data.returned, "طن", "#bb7c67") +
       kpi("إجمالي أرصدة المواد الأساسية", data.totalStock, "طن", "#7e71b3") +
       "</div>" +
@@ -834,21 +1020,23 @@
       "<h2>أرصدة المواد الخام</h2>" +
       buildStockTable(data.stock) +
       "</section>" +
+      buildReasons(data.lines) +
+      reportFooter(data.date) +
+      "</article>";
+
+    // صفحة مستقلة لمصنع البريمكس
+    const premixPage =
+      '<article class="feed-pdf-page">' +
+      reportHeader(data.date, "PREMIX PRODUCTION & MONTHLY PERFORMANCE") +
       '<section class="feed-pdf-section">' +
-      "<h2>ملخص تشغيل البريمكس</h2>" +
-      '<div class="feed-pdf-mini-kpis">' +
-      "<span>الإنتاج: <b>" +
-      fmt(data.premix) +
-      " طن</b></span>" +
-      "<span>ساعات التشغيل: <b>" +
-      fmt(data.premixHours) +
-      " ساعة</b></span>" +
-      "<span>معدل الإنتاجية: <b>" +
-      fmt(data.premixRate) +
-      " طن/ساعة</b></span>" +
+      "<h2>مؤشرات تشغيل مصنع البريمكس</h2>" +
+      '<div class="feed-pdf-kpi-grid">' +
+      kpi("إنتاج البريمكس", data.premix, "طن", "#4687b6") +
+      kpi("ساعات التشغيل", data.premixHours, "ساعة", "#187657") +
+      kpi("معدل الإنتاجية", data.premixRate, "طن/ساعة", "#d4a24b") +
       "</div>" +
       "</section>" +
-      buildReasons(data.lines) +
+      premixMonthlyDashboard(premixCumulative) +
       reportFooter(data.date) +
       "</article>";
 
@@ -872,7 +1060,7 @@
           "</article>"
         : "";
 
-    return firstPage + materialsPage + secondPage + notesPage;
+    return firstPage + materialsPage + secondPage + premixPage + notesPage;
   }
 
   var pdfStyle = [
@@ -1007,11 +1195,14 @@
     }
 
     try {
-      // قراءة بيانات المخطط التراكمي الشهري
+      // المخطط التراكمي لمصنع الأعلاف
       const cumulative = await captureFeedCumulative(data.date);
 
-      // إنشاء التقرير بالأقسام الجديدة
-      report.innerHTML = renderReport(data, cumulative);
+      // المخطط التراكمي لمصنع البريمكس
+      const premixCumulative = await capturePremixCumulative(data.date);
+
+      // بناء التقرير بعد تجهيز المخططين
+      report.innerHTML = renderReport(data, cumulative, premixCumulative);
 
       // انتظار تحميل الخطوط قبل تصوير PDF
       if (document.fonts && document.fonts.ready) {
