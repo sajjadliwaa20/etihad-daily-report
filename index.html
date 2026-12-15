@@ -21021,9 +21021,108 @@ const value = field.value;
 
 <script src="js/legal.js"></script>
 
-    <script>
-      bootApplication();
-    </script>
+   
+<script>
+    (function () {
+
+        const params = new URLSearchParams(
+            window.location.search
+        );
+
+        const storageKey =
+            "drPendingLegalNavigation";
+
+        let requested =
+            params.get("open") === "legal";
+
+        try {
+
+            if (requested) {
+
+                sessionStorage.setItem(
+                    storageKey,
+                    String(Date.now())
+                );
+
+            } else {
+
+                const savedAt = Number(
+                    sessionStorage.getItem(
+                        storageKey
+                    ) || 0
+                );
+
+                requested =
+                    savedAt > 0 &&
+                    Date.now() - savedAt < 600000;
+            }
+
+        } catch (error) {
+
+            console.warn(
+                "Legal navigation storage:",
+                error
+            );
+        }
+
+        bootApplication().then(() => {
+
+            if (!requested) return;
+
+            const role = window.currentUserRole;
+
+            if (!role) return;
+
+            try {
+
+                sessionStorage.removeItem(
+                    storageKey
+                );
+
+            } catch (error) {
+
+                console.warn(error);
+            }
+
+            const cleanUrl = new URL(
+                window.location.href
+            );
+
+            cleanUrl.searchParams.delete("open");
+
+            history.replaceState(
+                history.state,
+                "",
+                cleanUrl.href
+            );
+
+            const hasLegalAccess =
+                ["admin", "legal"].includes(role) &&
+                document.body.classList.contains(
+                    "dr-legal-access"
+                );
+
+            if (!hasLegalAccess) return;
+
+            if (
+                typeof allowSectionNavigation
+                    === "function"
+            ) {
+
+                allowSectionNavigation("legal");
+            }
+
+        }).catch(error => {
+
+            console.error(
+                "Application startup error:",
+                error
+            );
+        });
+
+    })();
+</script>
+
 <script>
 
 /* ============================================================

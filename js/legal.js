@@ -1293,11 +1293,8 @@
   ["legalDateFrom", "legalDateTo"].forEach((id) => {
     el(id).addEventListener("change", () => {
       if (!archiveMode) return;
-
       currentPage = 0;
-
       clearMessage();
-
       loadTasks();
     });
   });

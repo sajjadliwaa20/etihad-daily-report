@@ -54,6 +54,7 @@ self.addEventListener("push", (event) => {
     badge: new URL("icons/icon-192.png", self.registration.scope).href,
     data: {
       url: data.url || self.registration.scope,
+      type: data.type === "legal" ? "legal" : "approval",
     },
     tag: data.tag || "factory-approval",
     renotify: true,
@@ -66,7 +67,13 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
   // رابط الصفحة الرئيسية الصحيح
-  const targetUrl = new URL("/index.html", self.location.origin).href;
+
+  const isLegalNotification = event.notification.data?.type === "legal";
+
+  const targetUrl = new URL(
+    isLegalNotification ? "/index.html?open=legal" : "/index.html",
+    self.location.origin,
+  ).href;
 
   event.waitUntil(
     (async () => {
