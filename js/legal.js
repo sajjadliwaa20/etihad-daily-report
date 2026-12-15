@@ -384,6 +384,8 @@
 
       card.appendChild(details);
 
+      card.appendChild(buildLegalAttachments(task));
+
       const footer = createElement("div", "legal-task-footer");
 
       footer.appendChild(createElement("span", "", "حالة المتابعة"));
@@ -409,6 +411,418 @@
 
       list.appendChild(card);
     });
+  }
+
+  /* ========================================
+   LEGAL ATTACHMENTS ENGINE
+======================================== */
+
+  const legalBucket = "legal-attachments";
+
+  const legalMaxFileSize = 20 * 1024 * 1024;
+
+  const legalPendingUploads = new Map();
+
+  const legalFileTypes = {
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    webp: "image/webp",
+    pdf: "application/pdf",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    xls: "application/vnd.ms-excel",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  };
+
+  function legalFileSize(bytes) {
+    if (bytes >= 1024 * 1024) {
+      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    return Math.ceil(bytes / 1024) + " KB";
+  }
+
+  /* ========================================
+   DOWNLOAD ATTACHMENT
+======================================== */
+
+  async function downloadLegalAttachment(file) {
+    if (!isSectionOpen()) return;
+
+    const { data, error } = await supabaseClient.storage
+      .from(legalBucket)
+      .download(file.storage_path);
+
+    if (error) throw error;
+
+    const url = URL.createObjectURL(data);
+
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = file.file_name;
+
+    document.body.appendChild(link);
+
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  /* ========================================
+   BUILD ATTACHMENT PANEL
+======================================== */
+
+  function buildLegalAttachments(task) {
+    const panel = createElement("details", "legal-attachments-panel");
+
+    const summary = createElement(
+      "summary",
+      "legal-attachments-summary",
+      "المرفقات والملفات",
+    );
+
+    panel.appendChild(summary);
+
+    const content = createElement("div", "legal-attachments-content");
+
+    panel.appendChild(content);
+
+    const message = createElement("div", "legal-attachment-message");
+
+    content.appendChild(message);
+
+    const filesList = createElement("div", "legal-files-list");
+
+    content.appendChild(filesList);
+
+    const canUpload = isLegalUser() && task.status !== "completed";
+
+    let uploadButton;
+    let retryButton;
+    let fileInput;
+
+    function showMessage(text, type = "info") {
+      message.textContent = text;
+      message.dataset.type = type;
+    }
+
+    function getPending() {
+      return legalPendingUploads.get(task.id) || [];
+    }
+
+    function refreshRetryButton() {
+      if (!retryButton) return;
+
+      retryButton.hidden = getPending().length === 0;
+
+      retryButton.textContent = `إعادة محاولة رفع أو تسجيل الملفات (${getPending().length})`;
+    }
+
+    /* Load registered attachments */
+
+    async function loadAttachments() {
+      if (!isSectionOpen()) return;
+
+      filesList.textContent = "جاري تحميل المرفقات...";
+
+      try {
+        const { data, error } = await supabaseClient
+          .from("legal_attachments")
+          .select(
+            "id,file_name,storage_path,file_type,file_size,uploaded_by_name,uploaded_at",
+          )
+          .eq("task_id", task.id)
+          .order("uploaded_at", {
+            ascending: false,
+          });
+
+        if (error) throw error;
+
+        if (!panel.isConnected || !isSectionOpen()) return;
+
+        filesList.replaceChildren();
+
+        summary.textContent = `المرفقات والملفات (${data.length})`;
+
+        if (!data.length) {
+          filesList.appendChild(
+            createElement("div", "legal-no-files", "لا توجد مرفقات"),
+          );
+        }
+
+        data.forEach((file) => {
+          const row = createElement("div", "legal-file-row");
+
+          const info = createElement("div", "legal-file-info");
+
+          info.appendChild(
+            createElement("strong", "legal-file-name", file.file_name),
+          );
+
+          info.appendChild(
+            createElement(
+              "small",
+              "",
+              legalFileSize(file.file_size) + " | " + file.uploaded_by_name,
+            ),
+          );
+
+          info.appendChild(
+            createElement("small", "", formatDate(file.uploaded_at)),
+          );
+
+          const download = createElement(
+            "button",
+            "legal-file-download",
+            "تنزيل",
+          );
+
+          download.type = "button";
+
+          download.addEventListener("click", async () => {
+            download.disabled = true;
+
+            try {
+              await downloadLegalAttachment(file);
+            } catch (error) {
+              console.error("LEGAL DOWNLOAD ERROR:", error);
+
+              showMessage("تعذر تنزيل الملف.", "error");
+            } finally {
+              download.disabled = false;
+            }
+          });
+
+          row.appendChild(info);
+          row.appendChild(download);
+
+          filesList.appendChild(row);
+        });
+      } catch (error) {
+        console.error("LEGAL ATTACHMENTS LOAD ERROR:", error);
+
+        filesList.textContent = "تعذر تحميل المرفقات.";
+      }
+    }
+
+    /* Upload and register files */
+
+    async function processAttachments(newFiles = []) {
+      if (!canUpload || !isLegalUser() || !isSectionOpen() || writing) return;
+
+      writing = true;
+
+      uploadButton.disabled = true;
+      retryButton.disabled = true;
+
+      try {
+        const {
+          data: { user },
+          error: authError,
+        } = await supabaseClient.auth.getUser();
+
+        if (authError) throw authError;
+
+        if (!user) {
+          throw new Error("No authenticated user");
+        }
+
+        const queue = [...getPending()];
+
+        const prepared = [];
+
+        for (const file of newFiles) {
+          const extension = file.name.split(".").pop().toLowerCase();
+
+          const mime = legalFileTypes[extension];
+
+          if (!Object.hasOwn(legalFileTypes, extension)) {
+            throw new Error("نوع الملف غير مسموح: " + file.name);
+          }
+
+          if (file.size <= 0 || file.size > legalMaxFileSize) {
+            throw new Error("حجم الملف غير مسموح: " + file.name);
+          }
+
+          if (file.name.length > 255 || /[\x00-\x1F\x7F/\\]/.test(file.name)) {
+            throw new Error("اسم الملف غير صالح.");
+          }
+
+          prepared.push({
+            ownerId: user.id,
+            file: file,
+            fileName: file.name.trim(),
+            mime: mime,
+            path: task.id + "/" + crypto.randomUUID() + "." + extension,
+            uploaded: false,
+          });
+        }
+
+        queue.push(...prepared);
+
+        legalPendingUploads.set(task.id, queue);
+
+        fileInput.value = "";
+
+        let successCount = 0;
+        const failed = [];
+
+        for (let i = 0; i < queue.length; i++) {
+          const item = queue[i];
+
+          showMessage(`معالجة الملف ${i + 1} من ${queue.length}...`);
+
+          if (item.ownerId !== user.id) {
+            failed.push(item);
+            continue;
+          }
+
+          try {
+            let uploadError = null;
+
+            if (!item.uploaded) {
+              try {
+                const result = await supabaseClient.storage
+                  .from(legalBucket)
+                  .upload(item.path, item.file, {
+                    contentType: item.mime,
+                    upsert: false,
+                    cacheControl: "0",
+                  });
+
+                if (result.error) {
+                  uploadError = result.error;
+                } else {
+                  item.uploaded = true;
+                  item.file = null;
+                }
+              } catch (error) {
+                uploadError = error;
+              }
+            }
+
+            const { error: registerError } = await supabaseClient.rpc(
+              "dr_legal_register_attachment",
+              {
+                p_task_id: task.id,
+                p_storage_path: item.path,
+                p_file_name: item.fileName,
+              },
+            );
+
+            if (registerError) {
+              throw uploadError || registerError;
+            }
+
+            successCount++;
+          } catch (error) {
+            console.error("LEGAL UPLOAD ERROR:", error);
+
+            failed.push(item);
+          }
+        }
+
+        if (failed.length) {
+          legalPendingUploads.set(task.id, failed);
+        } else {
+          legalPendingUploads.delete(task.id);
+        }
+
+        await loadAttachments();
+
+        if (failed.length) {
+          showMessage(
+            `تم تسجيل ${successCount} ملف، وتعذر تسجيل أو رفع ${failed.length} ملف. استخدم زر إعادة المحاولة.`,
+            "error",
+          );
+        } else {
+          showMessage(`تمت إضافة ${successCount} ملف بنجاح.`, "success");
+        }
+      } catch (error) {
+        console.error("LEGAL ATTACHMENT ERROR:", error);
+
+        showMessage(error.message || "تعذر إضافة المرفقات.", "error");
+      } finally {
+        writing = false;
+
+        uploadButton.disabled = false;
+        retryButton.disabled = false;
+
+        refreshRetryButton();
+      }
+    }
+
+    /* Upload controls for lawyers only */
+
+    if (canUpload) {
+      const actions = createElement("div", "legal-attachment-actions");
+
+      fileInput = document.createElement("input");
+
+      fileInput.type = "file";
+      fileInput.multiple = true;
+      fileInput.hidden = true;
+
+      fileInput.accept = ".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx";
+
+      uploadButton = createElement(
+        "button",
+        "legal-upload-button",
+        "+ إضافة مرفقات",
+      );
+
+      uploadButton.type = "button";
+
+      uploadButton.addEventListener("click", () => fileInput.click());
+
+      fileInput.addEventListener("change", () => {
+        const files = Array.from(fileInput.files);
+
+        if (files.length) {
+          processAttachments(files);
+        }
+      });
+
+      retryButton = createElement(
+        "button",
+        "legal-retry-button",
+        "إعادة المحاولة",
+      );
+
+      retryButton.type = "button";
+
+      retryButton.addEventListener("click", () => processAttachments());
+
+      actions.appendChild(fileInput);
+      actions.appendChild(uploadButton);
+      actions.appendChild(retryButton);
+
+      content.appendChild(actions);
+
+      content.appendChild(
+        createElement(
+          "small",
+          "legal-attachment-hint",
+          "الحد الأقصى لكل ملف: 20 MB",
+        ),
+      );
+
+      refreshRetryButton();
+    }
+
+    /* Load files only when panel is opened */
+
+    panel.addEventListener("toggle", () => {
+      if (panel.open) {
+        refreshRetryButton();
+        loadAttachments();
+      }
+    });
+
+    return panel;
   }
 
   /* ========================================
