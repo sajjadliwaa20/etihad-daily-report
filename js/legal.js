@@ -1,0 +1,649 @@
+(function () {
+  "use strict";
+
+  const root = document.getElementById("legalMainContent");
+
+  if (!root) return;
+
+  /* ========================================
+       LEGAL TASK STATUS
+    ======================================== */
+
+  const statuses = {
+    not_started: "لم يتم البدء بها",
+    pending: "معلقة",
+    in_progress: "قيد العمل",
+    near_completion: "شارفت على الانتهاء",
+    completed: "منجزة",
+  };
+
+  let archiveMode = false;
+  let currentPage = 0;
+  let requestId = 0;
+  let writing = false;
+  let sectionOpened = false;
+
+  const pageSize = 30;
+
+  /* ========================================
+       USER ACCESS
+    ======================================== */
+
+  function hasAccess() {
+    return (
+      document.body.classList.contains("dr-legal-access") &&
+      ["admin", "legal"].includes(window.currentUserRole)
+    );
+  }
+
+  function isLegalUser() {
+    return hasAccess() && window.currentUserRole === "legal";
+  }
+
+  function isSectionOpen() {
+    return hasAccess() && document.body.classList.contains("dr-legal-open");
+  }
+
+  /* ========================================
+       MAIN INTERFACE
+    ======================================== */
+
+  root.innerHTML = `
+        <div class="legal-workspace">
+
+            <div class="legal-toolbar">
+
+                <button type="button" id="legalActiveTab">
+                    المتابعات النشطة
+                </button>
+
+                <button type="button" id="legalArchiveTab">
+                    الأرشيف
+                </button>
+
+                <button type="button" id="legalRefreshBtn">
+                    تحديث
+                </button>
+
+                <button type="button" id="legalNewTaskBtn" hidden>
+                    + متابعة جديدة
+                </button>
+
+            </div>
+
+            <form id="legalTaskForm" class="legal-form" hidden>
+
+                <h3>إضافة متابعة قانونية</h3>
+
+                <label for="legalTaskTitle">
+                    عنوان الموضوع
+                </label>
+
+                <input
+                    id="legalTaskTitle"
+                    type="text"
+                    maxlength="300"
+                    required
+                    placeholder="أدخل عنوان الموضوع"
+                >
+
+                <label for="legalTaskEntity">
+                    الجهة المعنية
+                </label>
+
+                <input
+                    id="legalTaskEntity"
+                    type="text"
+                    maxlength="300"
+                    required
+                    placeholder="اسم الجهة المعنية"
+                >
+
+                <div class="legal-form-actions">
+
+                    <button type="submit" id="legalSaveTaskBtn">
+                        إضافة المتابعة
+                    </button>
+
+                    <button type="button" id="legalCancelTaskBtn">
+                        إلغاء
+                    </button>
+
+                </div>
+
+            </form>
+
+            <div class="legal-searchbar">
+
+                <select id="legalSearchField">
+                    <option value="title">عنوان الموضوع</option>
+                    <option value="related_entity">الجهة المعنية</option>
+                    <option value="created_by_name">اسم المحامي</option>
+                </select>
+
+                <input
+                    type="search"
+                    id="legalSearchInput"
+                    placeholder="البحث في المتابعات..."
+                    maxlength="150"
+                >
+
+                <select id="legalStatusFilter">
+                    <option value="">جميع الحالات النشطة</option>
+                    <option value="not_started">لم يتم البدء بها</option>
+                    <option value="pending">معلقة</option>
+                    <option value="in_progress">قيد العمل</option>
+                    <option value="near_completion">شارفت على الانتهاء</option>
+                </select>
+
+            </div>
+
+            <div id="legalResultCount"
+                 class="legal-result-count">
+            </div>
+
+            <div id="legalMessage"
+                 class="legal-message"
+                 role="status"
+                 hidden>
+            </div>
+
+            <div id="legalTaskList"
+                 class="legal-task-list">
+            </div>
+
+            <div class="legal-pagination">
+
+                <button type="button" id="legalPreviousBtn">
+                    السابق
+                </button>
+
+                <span id="legalPageNumber">1</span>
+
+                <button type="button" id="legalNextBtn">
+                    التالي
+                </button>
+
+            </div>
+
+        </div>
+    `;
+
+  const el = (id) => document.getElementById(id);
+
+  /* ========================================
+       NOTIFICATIONS
+    ======================================== */
+
+  function notify(message, type = "success") {
+    const box = el("legalMessage");
+
+    box.textContent = message;
+    box.dataset.type = type;
+    box.hidden = false;
+  }
+
+  function clearMessage() {
+    el("legalMessage").hidden = true;
+  }
+
+  /* ========================================
+       DATE FORMAT
+    ======================================== */
+
+  function formatDate(value) {
+    if (!value) return "—";
+
+    return new Date(value).toLocaleString("ar-IQ", {
+      timeZone: "Asia/Baghdad",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
+  /* ========================================
+       LOAD TASKS
+    ======================================== */
+
+  async function loadTasks() {
+    if (!isSectionOpen()) return;
+
+    const thisRequest = ++requestId;
+
+    el("legalTaskList").textContent = "جاري تحميل المتابعات...";
+
+    el("legalPreviousBtn").disabled = true;
+    el("legalNextBtn").disabled = true;
+
+    try {
+      let query = supabaseClient.from("legal_tasks").select(
+        `id,
+                    title,
+                    related_entity,
+                    created_by_name,
+                    status,
+                    created_at,
+                    updated_at,
+                    completed_at,
+                    completed_by_name`,
+        { count: "exact" },
+      );
+
+      if (archiveMode) {
+        query = query.eq("status", "completed");
+      } else {
+        query = query.neq("status", "completed");
+
+        const selectedStatus = el("legalStatusFilter").value;
+
+        if (selectedStatus) {
+          query = query.eq("status", selectedStatus);
+        }
+      }
+
+      const search = el("legalSearchInput").value.trim();
+
+      const searchField = el("legalSearchField").value;
+
+      const allowedFields = ["title", "related_entity", "created_by_name"];
+
+      if (search && allowedFields.includes(searchField)) {
+        query = query.ilike(searchField, `%${search}%`);
+      }
+
+      const from = currentPage * pageSize;
+
+      const { data, error, count } = await query
+        .order(archiveMode ? "completed_at" : "created_at", {
+          ascending: false,
+        })
+        .order("id", { ascending: false })
+        .range(from, from + pageSize - 1);
+
+      if (thisRequest !== requestId || !isSectionOpen()) return;
+
+      if (error) throw error;
+
+      const total = count || 0;
+
+      if (currentPage > 0 && from >= total) {
+        currentPage = Math.max(0, Math.ceil(total / pageSize) - 1);
+
+        return loadTasks();
+      }
+
+      renderTasks(data || []);
+
+      el("legalResultCount").textContent = `عدد المتابعات: ${total}`;
+
+      el("legalPageNumber").textContent = `${currentPage + 1} / ${Math.max(
+        1,
+        Math.ceil(total / pageSize),
+      )}`;
+
+      el("legalPreviousBtn").disabled = currentPage === 0;
+
+      el("legalNextBtn").disabled = from + pageSize >= total;
+    } catch (error) {
+      if (thisRequest !== requestId || !isSectionOpen()) return;
+
+      console.error("LEGAL LOAD ERROR:", error);
+
+      el("legalTaskList").textContent = "تعذر تحميل المتابعات القانونية.";
+
+      el("legalResultCount").textContent = "";
+
+      notify("فشل تحميل المتابعات. حاول التحديث.", "error");
+    }
+  }
+
+  /* ========================================
+       SAFE ELEMENT CREATION
+    ======================================== */
+
+  function createElement(tag, className, text) {
+    const node = document.createElement(tag);
+
+    if (className) node.className = className;
+
+    if (text !== undefined) {
+      node.textContent = text;
+    }
+
+    return node;
+  }
+
+  /* ========================================
+       RENDER TASK CARDS
+    ======================================== */
+
+  function renderTasks(tasks) {
+    const list = el("legalTaskList");
+
+    list.replaceChildren();
+
+    if (!tasks.length) {
+      list.appendChild(
+        createElement(
+          "div",
+          "legal-empty",
+          archiveMode
+            ? "لا توجد متابعات منجزة مطابقة"
+            : "لا توجد متابعات نشطة مطابقة",
+        ),
+      );
+
+      return;
+    }
+
+    tasks.forEach((task) => {
+      const card = createElement("article", "legal-task-card");
+
+      card.dataset.status = task.status;
+
+      card.appendChild(createElement("h3", "legal-task-title", task.title));
+
+      const details = createElement("div", "legal-task-details");
+
+      details.appendChild(
+        createElement("div", "", `الجهة المعنية: ${task.related_entity}`),
+      );
+
+      details.appendChild(
+        createElement("div", "", `المحامي: ${task.created_by_name}`),
+      );
+
+      details.appendChild(
+        createElement(
+          "div",
+          "",
+          `تاريخ الإنشاء: ${formatDate(task.created_at)}`,
+        ),
+      );
+
+      if (task.status === "completed") {
+        details.appendChild(
+          createElement(
+            "div",
+            "legal-completion-info",
+            `أنجزها: ${task.completed_by_name || "—"}`,
+          ),
+        );
+
+        details.appendChild(
+          createElement(
+            "div",
+            "legal-completion-info",
+            `تاريخ الإنجاز: ${formatDate(task.completed_at)}`,
+          ),
+        );
+      }
+
+      card.appendChild(details);
+
+      const footer = createElement("div", "legal-task-footer");
+
+      footer.appendChild(createElement("span", "", "حالة المتابعة"));
+
+      const select = createElement("select", "legal-status-select");
+
+      Object.entries(statuses).forEach(([value, label]) => {
+        const option = document.createElement("option");
+
+        option.value = value;
+        option.textContent = label;
+
+        select.appendChild(option);
+      });
+
+      select.value = task.status;
+
+      select.addEventListener("change", () => updateStatus(task, select));
+
+      footer.appendChild(select);
+
+      card.appendChild(footer);
+
+      list.appendChild(card);
+    });
+  }
+
+  /* ========================================
+       CREATE NEW TASK
+    ======================================== */
+
+  async function createTask(event) {
+    event.preventDefault();
+
+    if (!isSectionOpen() || !isLegalUser() || writing) return;
+
+    const title = el("legalTaskTitle").value.trim();
+
+    const entity = el("legalTaskEntity").value.trim();
+
+    if (!title || !entity) {
+      notify("يرجى إدخال عنوان الموضوع والجهة المعنية.", "error");
+
+      return;
+    }
+
+    writing = true;
+
+    el("legalSaveTaskBtn").disabled = true;
+
+    clearMessage();
+
+    try {
+      const { error } = await supabaseClient
+        .from("legal_tasks")
+        .insert({
+          title: title,
+          related_entity: entity,
+          status: "not_started",
+        })
+        .select("id")
+        .single();
+
+      if (error) throw error;
+
+      el("legalTaskForm").reset();
+      el("legalTaskForm").hidden = true;
+
+      el("legalSearchInput").value = "";
+      el("legalStatusFilter").value = "";
+
+      switchTab(false);
+
+      notify("تم إنشاء المتابعة بنجاح.");
+    } catch (error) {
+      console.error("LEGAL CREATE ERROR:", error);
+
+      notify("تعذر إنشاء المتابعة القانونية.", "error");
+    } finally {
+      writing = false;
+
+      el("legalSaveTaskBtn").disabled = false;
+    }
+  }
+
+  /* ========================================
+       UPDATE STATUS
+    ======================================== */
+
+  async function updateStatus(task, select) {
+    const newStatus = select.value;
+
+    if (writing || !isSectionOpen() || !Object.hasOwn(statuses, newStatus)) {
+      select.value = task.status;
+
+      return;
+    }
+
+    if (newStatus === task.status) return;
+
+    writing = true;
+
+    select.disabled = true;
+
+    clearMessage();
+
+    try {
+      const { error } = await supabaseClient
+        .from("legal_tasks")
+        .update({
+          status: newStatus,
+        })
+        .eq("id", task.id)
+        .eq("status", task.status)
+        .select("id")
+        .single();
+
+      if (error) throw error;
+
+      if (newStatus === "completed") {
+        notify("تم إنجاز المتابعة ونقلها إلى الأرشيف.");
+      } else if (task.status === "completed") {
+        notify("تمت إعادة المتابعة إلى القائمة النشطة.");
+      } else {
+        notify("تم تحديث حالة المتابعة.");
+      }
+
+      await loadTasks();
+    } catch (error) {
+      console.error("LEGAL STATUS ERROR:", error);
+
+      await loadTasks();
+
+      notify("تعذر تحديث الحالة. ربما تم تحديثها من حساب آخر.", "error");
+    } finally {
+      writing = false;
+
+      select.disabled = false;
+    }
+  }
+
+  /* ========================================
+       ACTIVE / ARCHIVE TABS
+    ======================================== */
+
+  function switchTab(showArchive) {
+    archiveMode = showArchive;
+
+    currentPage = 0;
+
+    el("legalActiveTab").classList.toggle("legal-tab-active", !archiveMode);
+
+    el("legalArchiveTab").classList.toggle("legal-tab-active", archiveMode);
+
+    el("legalStatusFilter").hidden = archiveMode;
+
+    el("legalNewTaskBtn").hidden = archiveMode || !isLegalUser();
+
+    el("legalTaskForm").hidden = true;
+
+    clearMessage();
+
+    loadTasks();
+  }
+
+  /* ========================================
+       EVENT LISTENERS
+    ======================================== */
+
+  el("legalTaskForm").addEventListener("submit", createTask);
+
+  el("legalNewTaskBtn").addEventListener("click", () => {
+    if (!isLegalUser()) return;
+
+    el("legalTaskForm").hidden = false;
+
+    el("legalTaskTitle").focus();
+  });
+
+  el("legalCancelTaskBtn").addEventListener("click", () => {
+    el("legalTaskForm").hidden = true;
+  });
+
+  el("legalActiveTab").addEventListener("click", () => switchTab(false));
+
+  el("legalArchiveTab").addEventListener("click", () => switchTab(true));
+
+  el("legalRefreshBtn").addEventListener("click", () => {
+    clearMessage();
+    loadTasks();
+  });
+
+  el("legalPreviousBtn").addEventListener("click", () => {
+    if (currentPage > 0) {
+      currentPage--;
+
+      loadTasks();
+    }
+  });
+
+  el("legalNextBtn").addEventListener("click", () => {
+    currentPage++;
+
+    loadTasks();
+  });
+
+  let searchTimer;
+
+  el("legalSearchInput").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+
+    searchTimer = setTimeout(() => {
+      currentPage = 0;
+
+      loadTasks();
+    }, 350);
+  });
+
+  ["legalSearchField", "legalStatusFilter"].forEach((id) => {
+    el(id).addEventListener("change", () => {
+      currentPage = 0;
+
+      loadTasks();
+    });
+  });
+
+  /* ========================================
+       DETECT LEGAL SECTION OPENING
+    ======================================== */
+
+  function syncLegalSection() {
+    const opened = isSectionOpen();
+
+    if (opened && !sectionOpened) {
+      sectionOpened = true;
+
+      switchTab(false);
+    } else if (!opened && sectionOpened) {
+      sectionOpened = false;
+
+      requestId++;
+
+      el("legalTaskList").replaceChildren();
+
+      el("legalTaskForm").reset();
+
+      el("legalTaskForm").hidden = true;
+
+      clearMessage();
+    }
+  }
+
+  const observer = new MutationObserver(syncLegalSection);
+
+  observer.observe(document.body, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
+
+  syncLegalSection();
+
+  console.log("Legal Affairs module loaded");
+})();
