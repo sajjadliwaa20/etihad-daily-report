@@ -680,3 +680,45 @@ body.dr-legal-user #historicalEditBar {
     width: 100%;
   }
 }
+
+/* ========================================
+   LEGAL REALTIME STATUS
+======================================== */
+
+#legal .legal-live-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #94a3b8;
+  background: #1e293b;
+}
+
+#legal .legal-live-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+#legal .legal-live-status[data-state="connected"] {
+  color: #6ee7b7;
+  background: #173d32;
+}
+
+#legal .legal-live-status[data-state="pending"] {
+  color: #fde68a;
+  background: #3e341e;
+}
+
+#legal .legal-live-status[data-state="offline"] {
+  color: #fca5a5;
+  background: #3f2027;
+}

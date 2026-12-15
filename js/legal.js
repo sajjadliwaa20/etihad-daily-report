@@ -179,6 +179,14 @@
 </div>
 
 
+<div id="legalLiveStatus"
+     class="legal-live-status"
+     role="status">
+
+    جاري الاتصال بالتحديث اللحظي...
+
+</div>
+
             <div id="legalResultCount"
                  class="legal-result-count">
             </div>
@@ -1246,7 +1254,21 @@
   el("legalArchiveTab").addEventListener("click", () => switchTab(true));
 
   el("legalRefreshBtn").addEventListener("click", () => {
+    if (writing) {
+      notify("انتظر انتهاء عملية الحفظ أو رفع الملفات.", "error");
+
+      return;
+    }
+
+    clearTimeout(legalLiveTimer);
+
+    legalLiveTimer = null;
+    legalLiveDirty = false;
+
+    renderLegalLiveStatus();
+
     clearMessage();
+
     loadTasks();
   });
 
@@ -1312,6 +1334,197 @@
   });
 
   /* ========================================
+   LEGAL REALTIME ENGINE
+======================================== */
+
+  let legalLiveChannel = null;
+  let legalLiveTimer = null;
+  let legalLiveDirty = false;
+  let legalLiveConnected = false;
+
+  /* Connection indicator */
+
+  function renderLegalLiveStatus() {
+    const indicator = el("legalLiveStatus");
+
+    if (!indicator) return;
+
+    if (!legalLiveConnected) {
+      indicator.dataset.state = "offline";
+
+      indicator.textContent = "التحديث اللحظي غير متصل — يمكنك التحديث يدوياً";
+    } else if (legalLiveDirty) {
+      indicator.dataset.state = "pending";
+
+      indicator.textContent = "توجد تحديثات جديدة — ستظهر بعد انتهاء عملك";
+    } else {
+      indicator.dataset.state = "connected";
+
+      indicator.textContent = "التحديث اللحظي متصل";
+    }
+  }
+
+  /* Check whether the user is busy */
+
+  function isLegalInterfaceBusy() {
+    const active = document.activeElement;
+
+    const editing =
+      active &&
+      root.contains(active) &&
+      active.matches("input, textarea, select");
+
+    const openPanel = root.querySelector(".legal-task-card details[open]");
+
+    const openForm = !el("legalTaskForm").hidden;
+
+    return Boolean(writing || editing || openPanel || openForm);
+  }
+
+  /* Schedule a safe refresh */
+
+  function queueLegalRefresh() {
+    if (!isSectionOpen()) return;
+
+    legalLiveDirty = true;
+
+    renderLegalLiveStatus();
+
+    clearTimeout(legalLiveTimer);
+
+    legalLiveTimer = setTimeout(runLegalLiveRefresh, 700);
+  }
+
+  /* Refresh only when the interface is idle */
+
+  function runLegalLiveRefresh() {
+    legalLiveTimer = null;
+
+    if (!isSectionOpen() || !legalLiveDirty) return;
+
+    if (document.hidden || !navigator.onLine) return;
+
+    if (isLegalInterfaceBusy()) {
+      legalLiveTimer = setTimeout(runLegalLiveRefresh, 1500);
+
+      return;
+    }
+
+    legalLiveDirty = false;
+
+    renderLegalLiveStatus();
+
+    loadTasks();
+  }
+
+  /* Start legal realtime subscription */
+
+  function startLegalRealtime() {
+    if (!isSectionOpen() || legalLiveChannel) return;
+
+    legalLiveConnected = false;
+
+    renderLegalLiveStatus();
+
+    const channel = supabaseClient.channel("legal-live-" + crypto.randomUUID());
+
+    legalLiveChannel = channel;
+
+    const handleChange = () => {
+      if (legalLiveChannel !== channel) {
+        return;
+      }
+
+      queueLegalRefresh();
+    };
+
+    channel
+
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "legal_tasks",
+        },
+        handleChange,
+      )
+
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "legal_tasks",
+        },
+        handleChange,
+      )
+
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "legal_attachments",
+        },
+        handleChange,
+      )
+
+      .subscribe((status, error) => {
+        if (legalLiveChannel !== channel) {
+          return;
+        }
+
+        legalLiveConnected = status === "SUBSCRIBED";
+
+        renderLegalLiveStatus();
+
+        if (legalLiveConnected) {
+          queueLegalRefresh();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn("Legal Realtime:", status, error);
+        }
+      });
+  }
+
+  /* Stop realtime when leaving legal section */
+
+  function stopLegalRealtime() {
+    clearTimeout(legalLiveTimer);
+
+    legalLiveTimer = null;
+
+    legalLiveDirty = false;
+    legalLiveConnected = false;
+
+    const channel = legalLiveChannel;
+
+    legalLiveChannel = null;
+
+    if (channel) {
+      supabaseClient.removeChannel(channel).catch((error) => {
+        console.warn("Legal channel removal:", error);
+      });
+    }
+
+    renderLegalLiveStatus();
+  }
+
+  /* Refresh after returning to the application */
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && isSectionOpen()) {
+      queueLegalRefresh();
+    }
+  });
+
+  window.addEventListener("online", () => {
+    if (isSectionOpen()) {
+      queueLegalRefresh();
+    }
+  });
+
+  /* ========================================
        DETECT LEGAL SECTION OPENING
     ======================================== */
 
@@ -1322,8 +1535,12 @@
       sectionOpened = true;
 
       switchTab(false);
+
+      startLegalRealtime();
     } else if (!opened && sectionOpened) {
       sectionOpened = false;
+
+      stopLegalRealtime();
 
       requestId++;
 
