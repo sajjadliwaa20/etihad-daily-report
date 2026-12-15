@@ -138,6 +138,47 @@
 
             </div>
 
+
+<div id="legalArchiveDates"
+     class="legal-archive-dates"
+     hidden>
+
+    <div class="legal-date-field">
+
+        <label for="legalDateFrom">
+            تاريخ الإنجاز — من
+        </label>
+
+        <input
+            type="date"
+            id="legalDateFrom"
+        >
+
+    </div>
+
+    <div class="legal-date-field">
+
+        <label for="legalDateTo">
+            تاريخ الإنجاز — إلى
+        </label>
+
+        <input
+            type="date"
+            id="legalDateTo"
+        >
+
+    </div>
+
+    <button
+        type="button"
+        id="legalClearDates"
+    >
+        مسح التواريخ
+    </button>
+
+</div>
+
+
             <div id="legalResultCount"
                  class="legal-result-count">
             </div>
@@ -234,6 +275,37 @@
 
       if (archiveMode) {
         query = query.eq("status", "completed");
+
+        const dateFrom = el("legalDateFrom").value;
+
+        const dateTo = el("legalDateTo").value;
+
+        if (dateFrom && dateTo && dateFrom > dateTo) {
+          el("legalTaskList").textContent = "الفترة الزمنية غير صحيحة.";
+
+          el("legalResultCount").textContent = "";
+          el("legalPageNumber").textContent = "—";
+
+          notify("تاريخ البداية يجب أن يسبق تاريخ النهاية.", "error");
+
+          return;
+        }
+
+        if (dateFrom) {
+          const startDate = new Date(
+            dateFrom + "T00:00:00+03:00",
+          ).toISOString();
+
+          query = query.gte("completed_at", startDate);
+        }
+
+        if (dateTo) {
+          const nextDay = new Date(
+            Date.parse(dateTo + "T00:00:00+03:00") + 86400000,
+          ).toISOString();
+
+          query = query.lt("completed_at", nextDay);
+        }
       } else {
         query = query.neq("status", "completed");
 
@@ -386,6 +458,8 @@
 
       card.appendChild(buildLegalAttachments(task));
 
+      card.appendChild(buildLegalHistory(task));
+
       const footer = createElement("div", "legal-task-footer");
 
       footer.appendChild(createElement("span", "", "حالة المتابعة"));
@@ -469,6 +543,191 @@
     link.remove();
 
     setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  /* ========================================
+   LEGAL TASK HISTORY
+======================================== */
+
+  function buildLegalHistory(task) {
+    const panel = createElement("details", "legal-history-panel");
+
+    const summary = createElement(
+      "summary",
+      "legal-history-summary",
+      "سجل العمليات",
+    );
+
+    const content = createElement("div", "legal-history-content");
+
+    const list = createElement("div", "legal-history-list");
+
+    panel.appendChild(summary);
+    panel.appendChild(content);
+
+    content.appendChild(list);
+
+    const pagination = createElement("div", "legal-history-pagination");
+
+    const previous = createElement("button", "", "السابق");
+
+    const next = createElement("button", "", "التالي");
+
+    const pageInfo = createElement("span", "");
+
+    previous.type = "button";
+    next.type = "button";
+
+    previous.disabled = true;
+    next.disabled = true;
+
+    pagination.append(previous, pageInfo, next);
+
+    content.appendChild(pagination);
+
+    let page = 0;
+    let historyRequest = 0;
+
+    const historyPageSize = 20;
+
+    async function loadHistory() {
+      if (!isSectionOpen() || !panel.open) {
+        return;
+      }
+
+      const currentRequest = ++historyRequest;
+
+      list.textContent = "جاري تحميل سجل العمليات...";
+
+      previous.disabled = true;
+      next.disabled = true;
+
+      try {
+        const from = page * historyPageSize;
+
+        const { data, error, count } = await supabaseClient
+          .from("legal_task_history")
+          .select(
+            `id,
+                         old_status,
+                         new_status,
+                         changed_by_name,
+                         changed_at`,
+            { count: "exact" },
+          )
+          .eq("task_id", task.id)
+          .order("changed_at", {
+            ascending: false,
+          })
+          .order("id", {
+            ascending: false,
+          })
+          .range(from, from + historyPageSize - 1);
+
+        if (error) throw error;
+
+        if (
+          currentRequest !== historyRequest ||
+          !panel.isConnected ||
+          !panel.open ||
+          !isSectionOpen()
+        )
+          return;
+
+        list.replaceChildren();
+
+        summary.textContent = `سجل العمليات (${count || 0})`;
+
+        if (!data.length) {
+          list.textContent = "لا توجد عمليات مسجلة.";
+        }
+
+        data.forEach((event) => {
+          const row = createElement("div", "legal-history-row");
+
+          row.dataset.status = event.new_status;
+
+          const name = createElement(
+            "strong",
+            "legal-history-name",
+            event.changed_by_name,
+          );
+
+          const description = createElement("div", "legal-history-description");
+
+          if (event.old_status === null) {
+            description.textContent = "إنشاء المتابعة";
+          } else {
+            description.textContent =
+              "تغيير الحالة من " +
+              (statuses[event.old_status] || event.old_status) +
+              " إلى " +
+              (statuses[event.new_status] || event.new_status);
+          }
+
+          const status = createElement(
+            "span",
+            "legal-history-status",
+            statuses[event.new_status] || event.new_status,
+          );
+
+          const date = createElement(
+            "small",
+            "legal-history-date",
+            formatDate(event.changed_at),
+          );
+
+          row.append(name, description, status, date);
+
+          list.appendChild(row);
+        });
+
+        pageInfo.textContent = `${page + 1} / ${Math.max(
+          1,
+          Math.ceil((count || 0) / historyPageSize),
+        )}`;
+
+        previous.disabled = page === 0;
+
+        next.disabled = from + historyPageSize >= (count || 0);
+      } catch (error) {
+        if (currentRequest !== historyRequest) {
+          return;
+        }
+
+        console.error("LEGAL HISTORY ERROR:", error);
+
+        list.textContent = "تعذر تحميل سجل العمليات. أغلق النافذة وأعد فتحها.";
+
+        previous.disabled = page === 0;
+      }
+    }
+
+    previous.addEventListener("click", () => {
+      if (page > 0) {
+        page--;
+
+        loadHistory();
+      }
+    });
+
+    next.addEventListener("click", () => {
+      page++;
+
+      loadHistory();
+    });
+
+    panel.addEventListener("toggle", () => {
+      if (panel.open) {
+        page = 0;
+
+        loadHistory();
+      } else {
+        historyRequest++;
+      }
+    });
+
+    return panel;
   }
 
   /* ========================================
@@ -953,6 +1212,7 @@
     el("legalArchiveTab").classList.toggle("legal-tab-active", archiveMode);
 
     el("legalStatusFilter").hidden = archiveMode;
+    el("legalArchiveDates").hidden = !archiveMode;
 
     el("legalNewTaskBtn").hidden = archiveMode || !isLegalUser();
 
@@ -1000,6 +1260,33 @@
 
   el("legalNextBtn").addEventListener("click", () => {
     currentPage++;
+
+    loadTasks();
+  });
+
+  /* ========================================
+   LEGAL ARCHIVE DATE FILTERS
+======================================== */
+
+  ["legalDateFrom", "legalDateTo"].forEach((id) => {
+    el(id).addEventListener("change", () => {
+      if (!archiveMode) return;
+
+      currentPage = 0;
+
+      clearMessage();
+
+      loadTasks();
+    });
+  });
+
+  el("legalClearDates").addEventListener("click", () => {
+    el("legalDateFrom").value = "";
+    el("legalDateTo").value = "";
+
+    currentPage = 0;
+
+    clearMessage();
 
     loadTasks();
   });

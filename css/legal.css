@@ -530,3 +530,153 @@ body.dr-legal-user #historicalEditBar {
     padding: 8px;
   }
 }
+
+/* ========================================
+   LEGAL HISTORY & ARCHIVE FILTERS
+======================================== */
+
+#legal .legal-history-panel {
+  background: #101a28;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+#legal .legal-history-summary {
+  padding: 12px 14px;
+  color: #93c5fd;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  user-select: none;
+}
+
+#legal .legal-history-panel[open] .legal-history-summary {
+  border-bottom: 1px solid #334155;
+}
+
+#legal .legal-history-content {
+  padding: 12px;
+}
+
+#legal .legal-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+#legal .legal-history-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  background: #1b2a3a;
+  border-inline-start: 3px solid #94a3b8;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+#legal .legal-history-name {
+  font-size: 13px;
+  color: #e2e8f0;
+  overflow-wrap: anywhere;
+}
+
+#legal .legal-history-description {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.7;
+}
+
+#legal .legal-history-date {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+#legal .legal-history-status {
+  padding: 4px 9px;
+  background: #334155;
+  color: #e2e8f0;
+  font-size: 10px;
+  border-radius: 6px;
+}
+
+#legal .legal-history-row[data-status="pending"] {
+  border-inline-start-color: #f59e0b;
+}
+
+#legal .legal-history-row[data-status="in_progress"] {
+  border-inline-start-color: #60a5fa;
+}
+
+#legal .legal-history-row[data-status="near_completion"] {
+  border-inline-start-color: #a78bfa;
+}
+
+#legal .legal-history-row[data-status="completed"] {
+  border-inline-start-color: #34d399;
+}
+
+#legal .legal-history-row[data-status="completed"] .legal-history-status {
+  color: #6ee7b7;
+  background: #173d32;
+}
+
+#legal .legal-history-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 12px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+#legal .legal-history-pagination button {
+  font-size: 11px;
+  padding: 6px 12px;
+}
+
+/* Archive date filters */
+
+#legal .legal-archive-dates {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #142131;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 15px;
+}
+
+#legal .legal-date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+  min-width: 140px;
+}
+
+#legal .legal-date-field label {
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+#legal .legal-date-field input {
+  width: 100%;
+  color-scheme: dark;
+}
+
+@media (max-width: 600px) {
+  #legal .legal-date-field {
+    flex: 1 1 100%;
+  }
+
+  #legal #legalClearDates {
+    width: 100%;
+  }
+}
