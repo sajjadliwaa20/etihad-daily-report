@@ -1,0 +1,128 @@
+
+/* =========================================
+   LEGAL AFFAIRS — ACCESS & LAYOUT
+========================================= */
+
+#menu_legal {
+    display: none !important;
+}
+
+body.dr-legal-access #menu_legal {
+    display: flex !important;
+}
+
+#legal {
+    display: none !important;
+}
+
+body.dr-legal-access.dr-legal-open #legal {
+    display: block !important;
+}
+
+/* Legal accounts: hide factory sections */
+
+body.dr-legal-user .content > .section:not(#legal) {
+    display: none !important;
+}
+
+body.dr-legal-user .sidebar-menu-item:not(#menu_legal) {
+    display: none !important;
+}
+
+body.dr-legal-user #historicalEditBar {
+    display: none !important;
+}
+
+/* Legal header */
+
+#legal .legal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+    padding: 22px;
+    background: #142131;
+    border: 1px solid rgba(148,163,184,.18);
+    border-radius: 18px;
+    margin-bottom: 18px;
+    color: #e2e8f0;
+}
+
+#legal .legal-identity {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+#legal .legal-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    background: rgba(96,165,250,.12);
+    color: #93c5fd;
+    border-radius: 15px;
+}
+
+#legal .legal-title {
+    font-size: 23px;
+    font-weight: 800;
+}
+
+#legal .legal-subtitle {
+    font-size: 11px;
+    color: #94a3b8;
+    letter-spacing: 1px;
+    margin-top: 4px;
+}
+
+#legal .legal-user {
+    font-size: 13px;
+    color: #cbd5e1;
+    margin-top: 8px;
+}
+
+#legal .legal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+#legal .legal-button {
+    background: #24364a;
+    color: #e2e8f0;
+    padding: 10px 15px;
+    border: 1px solid rgba(148,163,184,.2);
+    border-radius: 10px;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+#legal .legal-placeholder {
+    padding: 40px 20px;
+    text-align: center;
+    background: #142131;
+    border: 1px dashed #334155;
+    border-radius: 16px;
+    color: #94a3b8;
+}
+
+@media (max-width: 600px) {
+    #legal .legal-header {
+        padding: 15px;
+    }
+
+    #legal .legal-title {
+        font-size: 19px;
+    }
+
+    #legal .legal-actions {
+        width: 100%;
+    }
+
+    #legal .legal-button {
+        flex: 1;
+    }
+}
