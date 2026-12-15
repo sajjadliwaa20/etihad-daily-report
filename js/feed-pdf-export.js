@@ -730,29 +730,21 @@
         },
       },
     });
-
     let image;
-
     try {
       chart.update("none");
       image = canvas.toDataURL("image/png");
     } finally {
       chart.destroy();
     }
-
     return {
       image: image,
-
       period: getRaw("premixCumulativePeriod"),
-
       total: formatNumber(cumulative),
-
       average: formatNumber(cumulative / state.dates.length),
-
       lastDay: getRaw("premixCumulativeLastDay"),
     };
   }
-
   function premixMonthlyDashboard(chart) {
     if (!chart) {
       return (
@@ -764,7 +756,6 @@
         "</section>"
       );
     }
-
     return (
       '<section class="feed-pdf-section">' +
       "<h2>الإنتاج التراكمي الشهري للبريمكس</h2>" +
@@ -791,7 +782,6 @@
       "</section>"
     );
   }
-
   function buildDetailedLineTable(lines) {
     return (
       '<table class="feed-pdf-table"><thead><tr>' +
@@ -832,7 +822,6 @@
       "</td></tr></tbody></table>"
     );
   }
-
   function buildGroupsTable(groups) {
     return (
       '<table class="feed-pdf-table">' +
@@ -848,7 +837,6 @@
       "</tbody></table>"
     );
   }
-
   function buildStockTable(stock) {
     return (
       '<table class="feed-pdf-table"><thead><tr>' +
@@ -861,7 +849,6 @@
       "</tbody></table>"
     );
   }
-
   function buildReasons(lines) {
     var withReasons = lines.filter(function (line) {
       return line.reason;
@@ -883,7 +870,6 @@
           "</tbody></table></section>"
       : "";
   }
-
   function buildNotes(notes) {
     return notes
       .map(function (item) {
@@ -898,7 +884,6 @@
       })
       .join("");
   }
-
   // Optional future photos: set window.feedReportImages = [{ src: "assets/feed/photo.jpg", caption: "..." }].
   // Only same-origin image URLs or user-approved inline data images are permitted.
   function buildPhotoGallery() {
@@ -953,7 +938,6 @@
       "</b></div></header>"
     );
   }
-
   function reportFooter(date) {
     return (
       '<footer class="feed-pdf-footer">مصدر البيانات: حقول Daily Report المحمّلة للتاريخ المحدد' +
@@ -962,13 +946,11 @@
       "</span></footer>"
     );
   }
-
   function renderReport(data, cumulative, premixCumulative) {
     const chartNote =
       data.gross !== null
         ? "الإنتاج حسب الخطوط الستة — طن يومياً"
         : "لا توجد بيانات إنتاج خطوط مسجلة";
-
     // الصفحة الأولى: المؤشرات والمخططات
     const firstPage =
       '<article class="feed-pdf-page">' +
@@ -996,7 +978,6 @@
       monthlyDashboard(cumulative) +
       reportFooter(data.date) +
       "</article>";
-
     // الصفحة الثانية: استهلاك كل مادة
     const materialsPage =
       '<article class="feed-pdf-page">' +
@@ -1007,7 +988,6 @@
       "</section>" +
       reportFooter(data.date) +
       "</article>";
-
     // الصفحة الثالثة: تفاصيل الإنتاج والمخزون
     const secondPage =
       '<article class="feed-pdf-page">' +
@@ -1023,7 +1003,6 @@
       buildReasons(data.lines) +
       reportFooter(data.date) +
       "</article>";
-
     // صفحة مستقلة لمصنع البريمكس
     const premixPage =
       '<article class="feed-pdf-page">' +
@@ -1039,10 +1018,8 @@
       premixMonthlyDashboard(premixCumulative) +
       reportFooter(data.date) +
       "</article>";
-
     // الصفحة الرابعة: الملاحظات والصور
     const imagesHtml = buildPhotoGallery();
-
     const notesPage =
       data.notes.length || imagesHtml
         ? '<article class="feed-pdf-page">' +
@@ -1059,7 +1036,6 @@
           reportFooter(data.date) +
           "</article>"
         : "";
-
     return firstPage + materialsPage + secondPage + premixPage + notesPage;
   }
 
@@ -1164,7 +1140,6 @@
     report.className = "feed-pdf-report";
     report.dir = "rtl";
     report.innerHTML = renderReport(data);
-
     report.style.cssText =
       "position:absolute;left:0;top:0;" +
       "width:190mm;max-width:none;" +

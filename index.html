@@ -12,6 +12,9 @@
     <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/feed-pdf-export.css" />
 
+<link rel="stylesheet" href="css/legal.css" />
+
+
     <link rel="apple-touch-icon" href="./icons/icon-192.png">
 
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -313,6 +316,44 @@
       </span>
 
     </a>
+
+<!-- الشعبة القانونية -->
+
+<a
+    id="menu_legal"
+    class="sidebar-menu-item"
+    href="#legal"
+    style="display:none;"
+    onclick="
+        showOnlySection('legal');
+        toggleSidebar();
+        return false;
+    "
+>
+    <span class="sidebar-menu-icon">
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+        >
+            <path d="M12 3v18"/>
+            <path d="M5 21h14"/>
+            <path d="M3 7h18"/>
+            <path d="m6 7-4 7h8L6 7Z"/>
+            <path d="m18 7-4 7h8l-4-7Z"/>
+        </svg>
+    </span>
+
+    <span class="sidebar-menu-text">
+        الشعبة القانونية
+    </span>
+</a>
 
 
     <!-- الأرشيف -->
@@ -3244,7 +3285,7 @@
             id="boilers_maintenance"
             data-save
             rows="4"
-            placeholder="اكتب أعمال الصيانة، الأعطال، الاستبدالات والإجراءات التصحيحية..."
+            placeholder=" أعمال الصيانة، الأعطال، الاستبدالات والإجراءات التصحيحية..."
           ></textarea>
 
         </div>
@@ -14847,6 +14888,97 @@ PKF
         </div>
       </section>
 
+
+<!-- ======================================
+     LEGAL AFFAIRS SECTION
+======================================= -->
+
+<section id="legal" class="section" style="display:none;">
+
+    <div class="legal-header">
+
+        <div class="legal-identity">
+
+            <div class="legal-icon">
+                <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="30"
+                    height="30"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+                    <path d="M12 3v18"/>
+                    <path d="M5 21h14"/>
+                    <path d="M3 7h18"/>
+                    <path d="m6 7-4 7h8L6 7Z"/>
+                    <path d="m18 7-4 7h8l-4-7Z"/>
+                </svg>
+            </div>
+
+            <div>
+
+                <div class="legal-title">
+                    الشعبة القانونية
+                </div>
+
+                <div class="legal-subtitle">
+                    LEGAL AFFAIRS DEPARTMENT
+                </div>
+
+                <div id="legalCurrentUser"
+                     class="legal-user">
+                    جاري تحميل بيانات المستخدم...
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="legal-actions">
+
+            <button
+                type="button"
+                class="legal-button"
+                onclick="
+                    this.disabled = true;
+                    activateBiometricLogin().finally(
+                        () => this.disabled = false
+                    );
+                "
+            >
+                تفعيل البصمة
+            </button>
+
+            <button
+                type="button"
+                class="legal-button"
+                onclick="goToLogin()"
+            >
+                تبديل المستخدم
+            </button>
+
+        </div>
+
+    </div>
+
+    <div id="legalMainContent">
+
+        <div class="legal-placeholder">
+            <h3>نظام المتابعات القانونية</h3>
+            <p>جاري تجهيز واجهة إدارة المتابعات.</p>
+        </div>
+
+    </div>
+
+</section>
+
+<!-- END LEGAL AFFAIRS SECTION -->
+
+
       <!-- الأرشيف -->
 
       <section id="archive" class="section">
@@ -16962,6 +17094,9 @@ function updateGheeStockTotal() {
       function applyReadOnlyMode() {
         // جعل جميع الحقول للقراءة فقط
         document.querySelectorAll("input, textarea, select").forEach((el) => {
+
+if (el.closest("#legal")) return;
+
           if (
             el.id === "reportDateKey" ||
             el.id === "archiveDate" ||
@@ -16996,6 +17131,9 @@ if (
 
         // إخفاء أزرار الحفظ والاعتماد فقط
         document.querySelectorAll("button").forEach((btn) => {
+
+if (btn.closest("#legal")) return;
+
           const txt = btn.innerText;
 
           if (
@@ -19220,7 +19358,12 @@ if (
         }
       }
 
-    async function loadDailyReport() {
+      
+
+if (window.currentUserRole === "legal") {
+    return;
+}
+
 
     const {
         data: { user },
@@ -19237,6 +19380,9 @@ if (
             .single();
 
     if (!userInfo) return;
+
+if (userInfo.role === "legal") return;
+
 
 
     setPlasticProductionDetailsByRole(
@@ -19762,6 +19908,37 @@ document.addEventListener("DOMContentLoaded", function () {
         if (realtimeChannel) {
           await supabaseClient.removeChannel(realtimeChannel);
         }
+
+
+// Legal accounts receive system updates only
+
+if (window.currentUserRole === "legal") {
+
+    realtimeChannel = supabaseClient
+        .channel("legal-system-updates")
+        .on(
+            "postgres_changes",
+            {
+                event: "INSERT",
+                schema: "public",
+                table: "app_updates"
+            },
+            async () => {
+
+                const hasUpdate =
+                    await checkForAppUpdate();
+
+                if (hasUpdate) {
+                    showUpdateDialog();
+                }
+
+            }
+        )
+        .subscribe();
+
+    return;
+}
+
 
         console.log("Creating realtime channel...");
 

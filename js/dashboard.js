@@ -1265,6 +1265,15 @@ async function goToHomeByRole() {
   const role = window.currentUserRole;
   const subsection = window.currentUserSubsection;
 
+  // Legal account home page
+
+  if (role === "legal") {
+    allowSectionNavigation("legal");
+    return;
+  }
+
+  document.body.classList.remove("dr-legal-open");
+
   console.log("ROLE =", role);
   console.log("SUBSECTION =", subsection);
 
@@ -1802,6 +1811,36 @@ async function applyPermissions() {
 
   window.currentUserRole = role;
   window.currentUserSubsection = subsection;
+
+  // ========================================
+  // LEGAL AFFAIRS PERMISSIONS
+  // ========================================
+
+  const legalAccess =
+    data.is_active === true && (role === "admin" || role === "legal");
+
+  document.body.classList.toggle("dr-legal-access", legalAccess);
+
+  document.body.classList.toggle("dr-legal-user", role === "legal");
+
+  document.body.classList.remove("dr-legal-open");
+
+  const legalCurrentUser = document.getElementById("legalCurrentUser");
+
+  if (legalCurrentUser) {
+    legalCurrentUser.textContent = legalAccess ? data.name || userEmail : "";
+  }
+
+  if (role === "legal") {
+    if (!legalAccess) {
+      await goToLogin();
+      return;
+    }
+
+    allowSectionNavigation("legal");
+
+    return;
+  }
 
   // LOGIN HISTORY - ADMIN PERMISSION
 
@@ -2977,6 +3016,13 @@ function refreshHistoricalApprovalUI(affectedApprovals = []) {
 window.refreshHistoricalApprovalUI = refreshHistoricalApprovalUI;
 
 function showOnlySection(sectionId) {
+  // Handle legal navigation separately
+
+  if (sectionId === "legal" || window.currentUserRole === "legal") {
+    allowSectionNavigation(sectionId);
+    return false;
+  }
+
   const role = String(window.currentUserRole || "")
     .trim()
     .toLowerCase();
@@ -3141,6 +3187,22 @@ function showOnlySection(sectionId) {
 ========================================================= */
 
 function allowSectionNavigation(sectionId) {
+  // Legal navigation access guard
+
+  if (window.currentUserRole === "legal") {
+    sectionId = "legal";
+  }
+
+  if (
+    sectionId === "legal" &&
+    !document.body.classList.contains("dr-legal-access")
+  ) {
+    console.warn("Legal navigation denied");
+    return;
+  }
+
+  document.body.classList.toggle("dr-legal-open", sectionId === "legal");
+
   if (isQualitySubaccount()) {
     applyQualityAccountView(window.currentUserRole);
     return;
