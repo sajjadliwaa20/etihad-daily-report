@@ -33995,3 +33995,38 @@ body:not(.dark-mode) .power-negative-btn {
     display: none;
   }
 }
+
+/* SUGAR QUALITY - DRYER FIELDS */
+
+.sugar-quality-dryer-fields {
+    margin: 12px 0 18px;
+    padding: 14px;
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    border-radius: 12px;
+}
+
+.sugar-quality-dryer-fields h3 {
+    font-size: 15px;
+    margin: 0 0 14px;
+}
+
+.sugar-quality-dryer-grid {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(115px, 1fr));
+    gap: 12px;
+}
+
+.sugar-quality-dryer-grid > label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.sugar-quality-dryer-grid input {
+    width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+    margin: 0;
+}

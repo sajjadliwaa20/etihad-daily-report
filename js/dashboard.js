@@ -23,6 +23,110 @@ async function showCurrentUser() {
 
 const QUALITY_FACTORIES = ["sugar", "oil", "flour", "feed"];
 
+const SUGAR_QUALITY_FIELDS = {
+  dryer_temp: "حرارة السكر",
+  dryer_ph: "PH",
+  dryer_color: "لون المنتج",
+  dryer_cv: "CV",
+  dryer_ma: "MA",
+  dryer_dust: "DUST",
+  dryer_oversize: "Oversize",
+};
+
+function isSugarQualityField(fieldId) {
+  return Object.prototype.hasOwnProperty.call(SUGAR_QUALITY_FIELDS, fieldId);
+}
+
+function qualityReportFieldIds(factory) {
+  return [
+    factory + "_quality_notes",
+    ...(factory === "sugar" ? Object.keys(SUGAR_QUALITY_FIELDS) : []),
+  ];
+}
+
+function isQualityReportField(fieldId) {
+  return (
+    isSugarQualityField(fieldId) ||
+    /^(sugar|oil|flour|feed)_quality_notes$/.test(fieldId)
+  );
+}
+
+function applySugarQualityFieldPermissions() {
+  const isSugarQuality =
+    window.currentUserRole === "sugar" && isQualitySubaccount();
+
+  const reportDate = document.getElementById("reportDateKey")?.value;
+
+  const editable =
+    isSugarQuality &&
+    !!reportDate &&
+    window.sugarQualityLoadedDate === reportDate &&
+    !window.sugarQualityApprovalRunning;
+
+  Object.keys(SUGAR_QUALITY_FIELDS).forEach((id) => {
+    const field = document.getElementById(id);
+
+    if (field) {
+      field.readOnly = !editable;
+    }
+  });
+
+  if (isSugarQuality) {
+    const notes = document.getElementById("sugar_quality_notes");
+
+    const button = document.getElementById("approve_sugar_quality");
+
+    if (notes) notes.readOnly = !editable;
+    if (button) button.disabled = !editable;
+  }
+}
+
+function mountSugarQualityFields(card) {
+  if (document.getElementById("sugarQualityDryerFields")) {
+    return;
+  }
+
+  const panel = document.createElement("div");
+
+  panel.id = "sugarQualityDryerFields";
+  panel.className = "sugar-quality-dryer-fields";
+
+  const heading = document.createElement("h3");
+
+  heading.textContent = "تحاليل جودة السكر";
+
+  panel.appendChild(heading);
+
+  const grid = document.createElement("div");
+
+  grid.className = "sugar-quality-dryer-grid";
+
+  Object.entries(SUGAR_QUALITY_FIELDS).forEach(([fieldId, fieldLabel]) => {
+    const field = document.getElementById(fieldId);
+
+    if (!field) return;
+
+    const label = document.createElement("label");
+
+    label.htmlFor = fieldId;
+
+    const title = document.createElement("span");
+
+    title.textContent = fieldLabel;
+
+    label.appendChild(title);
+    label.appendChild(field);
+
+    grid.appendChild(label);
+  });
+
+  panel.appendChild(grid);
+
+  const notes = document.getElementById("sugar_quality_notes");
+
+  card.insertBefore(panel, notes);
+}
+
 function isQualitySubaccount(
   role = window.currentUserRole,
   subsection = window.currentUserSubsection,
@@ -58,6 +162,10 @@ function applyQualityAccountView(factory) {
   if (!card || !section.contains(card)) {
     console.error("QUALITY CARD NOT FOUND:", factory);
     return;
+  }
+
+  if (factory === "sugar") {
+    mountSugarQualityFields(card);
   }
 
   // إخفاء جميع الأقسام أولاً
@@ -131,6 +239,10 @@ function applyQualityAccountView(factory) {
   if (button) {
     button.hidden = false;
     button.disabled = false;
+  }
+
+  if (factory === "sugar") {
+    applySugarQualityFieldPermissions();
   }
 
   // قائمة المصنع المسموح فقط
@@ -285,8 +397,16 @@ async function refreshQualityApprovalStatus(factory, reportDate) {
 document.addEventListener("input", (event) => {
   const factory = window.currentUserRole;
 
-  if (!isQualitySubaccount() || event.target?.id !== factory + "_quality_notes")
+  if (
+    !isQualitySubaccount() ||
+    !qualityReportFieldIds(factory).includes(event.target?.id)
+  ) {
     return;
+  }
+
+  if (factory === "sugar") {
+    window.dailyReportDirtyFields?.add(event.target.id);
+  }
 
   const button = document.getElementById("approve_" + factory + "_quality");
 
@@ -295,7 +415,6 @@ document.addEventListener("input", (event) => {
   }
 });
 
-/* الاعتماد الفعلي */
 async function approveQualitySubsection(factory) {
   if (!isQualitySubaccount(factory)) {
     showNotification("الاعتماد مخصص لمسؤول الجودة", "error");
@@ -303,17 +422,53 @@ async function approveQualitySubsection(factory) {
   }
 
   const reportDate = document.getElementById("reportDateKey")?.value;
+
   const notes = document.getElementById(factory + "_quality_notes");
+
   const button = document.getElementById("approve_" + factory + "_quality");
 
-  if (!reportDate || !notes || !button || button.disabled) return;
+  if (!reportDate || !notes || !button || button.disabled) {
+    return;
+  }
+
+  const sugarQuality = factory === "sugar";
+
+  const metricFields = sugarQuality
+    ? Object.keys(SUGAR_QUALITY_FIELDS).map((id) => document.getElementById(id))
+    : [];
+
+  if (
+    sugarQuality &&
+    (metricFields.some((field) => !field) ||
+      window.sugarQualityLoadedDate !== reportDate ||
+      window.sugarQualityApprovalRunning)
+  ) {
+    showNotification("انتظر اكتمال تحميل بيانات الجودة", "warning");
+    return;
+  }
 
   const pending =
     window.qualityPendingFiles.get(reportDate + "|" + factory) || [];
 
-  if (!notes.value.trim() && !pending.length) {
-    showNotification("اكتب ملاحظة أو اختر ملفاً قبل الاعتماد", "error");
+  const hasMetrics = metricFields.some((field) => field.value.trim() !== "");
+
+  const hasChanges =
+    sugarQuality &&
+    qualityReportFieldIds(factory).some((id) =>
+      window.dailyReportDirtyFields?.has(id),
+    );
+
+  if (!notes.value.trim() && !pending.length && !hasMetrics && !hasChanges) {
+    showNotification(
+      "أدخل بيانات أو ملاحظات أو اختر ملفاً قبل الاعتماد",
+      "error",
+    );
     return;
+  }
+
+  if (sugarQuality) {
+    window.sugarQualityApprovalRunning = true;
+    applySugarQualityFieldPermissions();
   }
 
   button.disabled = true;
@@ -337,18 +492,36 @@ async function approveQualitySubsection(factory) {
 
     if (!uploaded) return;
 
-    const { error } = await supabaseClient.rpc("approve_quality_report", {
+    const params = {
       p_report_date: reportDate,
       p_notes: notes.value,
-    });
+    };
+
+    let rpcName = "approve_quality_report";
+
+    if (sugarQuality) {
+      rpcName = "approve_sugar_quality_report";
+
+      params.p_fields = Object.fromEntries(
+        metricFields.map((field) => [field.id, field.value]),
+      );
+    }
+
+    const { error } = await supabaseClient.rpc(rpcName, params);
 
     if (error) throw error;
 
-    const key = fieldStateKey(factory, notes.id);
+    [notes, ...metricFields].forEach((field) => {
+      const key = fieldStateKey(factory, field.id);
 
-    if (window.fieldLastSavedValues instanceof Map) {
-      window.fieldLastSavedValues.set(key, normalizeFieldValue(notes));
-    }
+      if (window.fieldLastSavedValues instanceof Map) {
+        window.fieldLastSavedValues.set(key, normalizeFieldValue(field));
+      }
+
+      if (sugarQuality) {
+        window.dailyReportDirtyFields?.delete(field.id);
+      }
+    });
 
     button.textContent = "✓ تم الاعتماد — يمكن إعادة الاعتماد";
 
@@ -356,9 +529,17 @@ async function approveQualitySubsection(factory) {
   } catch (error) {
     console.error("QUALITY APPROVAL FAILED:", error);
 
+    button.textContent = "✓ إعادة محاولة الاعتماد";
+
     showNotification(error.message || "فشل اعتماد تقرير الجودة", "error");
   } finally {
-    button.disabled = false;
+    if (sugarQuality) {
+      window.sugarQualityApprovalRunning = false;
+
+      applySugarQualityFieldPermissions();
+    } else {
+      button.disabled = false;
+    }
   }
 }
 
@@ -1866,7 +2047,7 @@ async function applyPermissions() {
       uploadLabel.style.display = permitted ? "" : "none";
     }
   });
-
+  applySugarQualityFieldPermissions();
   applySalesDashboardPermissions(role, subsection);
 
   /* =========================================================
@@ -4012,7 +4193,7 @@ if (!window.dailyReportAutoSaveListenerInstalled) {
       return;
     }
 
-    if (/^(sugar|oil|flour|feed)_quality_notes$/.test(field.id)) {
+    if (isQualityReportField(field.id)) {
       return;
     }
 
