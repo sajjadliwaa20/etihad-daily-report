@@ -18711,11 +18711,6 @@ if (isQualitySubaccount(factory)) {
   }
 }
 
-  const notes = document.getElementById(factory + "_quality_notes");
-
-  if (notes) notes.value = "";
-}
-
 const { data, error } = await qualityDailyRequest;
 
         if (error) {
