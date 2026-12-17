@@ -93,6 +93,20 @@
 
         async function openReport() {
           retryButton.hidden = true;
+          try {
+            const { data } = await supabaseClient.auth.getSession();
+
+            if (
+              data?.session?.access_token &&
+              data.session.user?.email?.toLowerCase() ===
+                "executive@etihad.local"
+            ) {
+              location.replace("./index.html");
+              return;
+            }
+          } catch (error) {
+            console.warn("Session check:", error);
+          }
           if (!/^[0-9a-f]{64}$/.test(token)) {
             status.textContent = "الرابط السري مفقود أو غير صالح.";
             return;
