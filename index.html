@@ -17300,7 +17300,7 @@ if (refineryProductFilter) {
 
         sectionElement.querySelectorAll("[data-save]").forEach((el) => {
   // استثناء ملاحظات الجودة من اعتماد المصنع الرئيسي
-if (/^(sugar|oil|flour|feed)_quality_notes$/.test(el.id)) {
+if (isQualityReportField(el.id)) {
     return;
 }
           const key = fieldStateKey(section, el.id);
@@ -17599,7 +17599,7 @@ if (showMessage) {
 
         fields.forEach((fieldId) => {
           // استثناء ملاحظات الجودة من اعتماد الأقسام الفرعية
-if (/^(sugar|oil|flour|feed)_quality_notes$/.test(fieldId)) {
+if (isQualityReportField(fieldId)) {
   return;
 }
           const el = document.getElementById(fieldId);
@@ -18337,7 +18337,10 @@ function removeInheritedFieldClearButton(fieldId) {
    ========================================================= */
 
 function setupInheritedFieldClearButton(element, factory, sourceDate) {
-
+if (element && isSugarQualityField(element.id)) {
+  removeInheritedFieldClearButton(element.id);
+  return;
+}
     if (!element || !element.id) {
         return;
     }
@@ -18441,7 +18444,9 @@ async function clearInheritedFieldForToday(
     factory,
     button
 ) {
-
+if (isSugarQualityField(fieldId)) {
+  return;
+}
     const reportDateElement =
         document.getElementById("reportDateKey");
 
@@ -18687,11 +18692,24 @@ async function clearInheritedFieldForToday(
   .eq("report_date", reportDate)
   .eq("factory", factory);
 
+const sugarQualityAccount =
+  factory === "sugar" && isQualitySubaccount(factory);
+
 if (isQualitySubaccount(factory)) {
-  qualityDailyRequest = qualityDailyRequest.eq(
+
+  qualityDailyRequest = qualityDailyRequest.in(
     "field_name",
-    factory + "_quality_notes"
+    qualityReportFieldIds(factory)
   );
+
+  if (!sugarQualityAccount) {
+
+    const notes =
+      document.getElementById(factory + "_quality_notes");
+
+    if (notes) notes.value = "";
+  }
+}
 
   const notes = document.getElementById(factory + "_quality_notes");
 
@@ -18719,11 +18737,11 @@ const { data, error } = await qualityDailyRequest;
               .map((el) => el.id)
               .filter(Boolean)
           : [];
-          if (isQualitySubaccount(factory)) {
+         if (isQualitySubaccount(factory)) {
   fieldIds.splice(
     0,
     fieldIds.length,
-    factory + "_quality_notes"
+    ...qualityReportFieldIds(factory)
   );
 }
 
@@ -18924,7 +18942,26 @@ const rowsToApply = [
   ...currentRows,
   ...inheritedRows
 ];
+if (sugarQualityAccount) {
 
+  const loadedIds = new Set(
+    rowsToApply.map((row) => row.field_name)
+  );
+
+  qualityReportFieldIds(factory).forEach((id) => {
+
+    const field = document.getElementById(id);
+
+    if (
+      field &&
+      !loadedIds.has(id) &&
+      !window.dailyReportDirtyFields?.has(id) &&
+      document.activeElement !== field
+    ) {
+      field.value = "";
+    }
+  });
+}
 
 rowsToApply.forEach((row) => {
 
@@ -19049,6 +19086,15 @@ element.value =
 
 });
 
+if (
+  sugarQualityAccount &&
+  dateElement.value === reportDate
+) {
+
+  window.sugarQualityLoadedDate = reportDate;
+
+  applySugarQualityFieldPermissions();
+}
         /* تحديث ألوان الحقول */
         refreshAllFieldStaleStyles();
 
@@ -20527,6 +20573,11 @@ if (isQualitySubaccount()) {
         /* الحقول */
 
         document.querySelectorAll("input, textarea, select").forEach((el) => {
+
+if (isSugarQualityField(el.id)) {
+  el.readOnly = true;
+  return;
+}
           // استثناء هذه الحقول
           if (
             el.id === "reportDateKey" ||

@@ -85,6 +85,9 @@ function historicalGetFactories(role) {
    ========================================================= */
 
 function historicalIsVisible(element) {
+  if (element && isSugarQualityField(element.id)) {
+    return false;
+  }
   if (!element) {
     return false;
   }
