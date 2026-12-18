@@ -29,15 +29,30 @@
        USER ACCESS
     ======================================== */
 
+  const priorities = {
+    normal: "عادية",
+    important: "مهمة",
+    urgent: "عاجلة",
+  };
+
   function hasAccess() {
     return (
       document.body.classList.contains("dr-legal-access") &&
-      ["admin", "legal"].includes(window.currentUserRole)
+      ["management", "coordinator", "lawyer"].includes(
+        window.currentLegalAccessLevel,
+      )
     );
   }
 
+  function isCoordinator() {
+    return hasAccess() && window.currentLegalAccessLevel === "coordinator";
+  }
+
   function isLegalUser() {
-    return hasAccess() && window.currentUserRole === "legal";
+    return (
+      hasAccess() &&
+      ["coordinator", "lawyer"].includes(window.currentLegalAccessLevel)
+    );
   }
 
   function isSectionOpen() {
@@ -98,7 +113,25 @@
                     required
                     placeholder="اسم الجهة المعنية"
                 >
+<div class="legal-editor-grid">
+    <label>مستوى الأهمية
+        <select id="legalTaskPriority">
+            <option value="normal">عادية</option>
+            <option value="important">مهمة</option>
+            <option value="urgent">عاجلة</option>
+        </select>
+    </label>
 
+    <label>موعد الاستحقاق (اختياري)
+        <input type="date" id="legalTaskDueDate">
+    </label>
+</div>
+
+<label>المحامون المكلفون</label>
+
+<div id="legalNewAssignees"
+     class="legal-assignee-picker">
+</div>
                 <div class="legal-form-actions">
 
                     <button type="submit" id="legalSaveTaskBtn">
@@ -118,7 +151,7 @@
                 <select id="legalSearchField">
                     <option value="title">عنوان الموضوع</option>
                     <option value="related_entity">الجهة المعنية</option>
-                    <option value="created_by_name">اسم المحامي</option>
+                   <option value="created_by_name">منشئ المتابعة</option>
                 </select>
 
                 <input
@@ -277,7 +310,13 @@
                     created_at,
                     updated_at,
                     completed_at,
-                    completed_by_name`,
+                   completed_by_name,
+                    priority,
+                    due_date,
+                    assignments:legal_task_assignments(
+                      assignee_id,
+                      assignee_name
+                    )`,
         { count: "exact" },
       );
 
@@ -424,7 +463,21 @@
 
       card.dataset.status = task.status;
 
-      card.appendChild(createElement("h3", "legal-task-title", task.title));
+      const heading = createElement("div", "legal-card-heading");
+
+      heading.appendChild(createElement("h3", "legal-task-title", task.title));
+
+      const priority = task.priority || "normal";
+
+      const badge = createElement(
+        "span",
+        "legal-priority-badge",
+        priorities[priority] || priorities.normal,
+      );
+
+      badge.dataset.priority = priority;
+      heading.appendChild(badge);
+      card.appendChild(heading);
 
       const details = createElement("div", "legal-task-details");
 
@@ -433,8 +486,33 @@
       );
 
       details.appendChild(
-        createElement("div", "", `المحامي: ${task.created_by_name}`),
+        createElement("div", "", `أنشأها: ${task.created_by_name}`),
       );
+
+      details.appendChild(createElement("div", "", "المحامون المكلفون:"));
+
+      const chips = createElement("div", "legal-assignee-chips");
+      const assignments = task.assignments || [];
+
+      if (!assignments.length) {
+        chips.appendChild(
+          createElement("span", "legal-unassigned", "غير موزعة"),
+        );
+      } else {
+        assignments.forEach((a) => {
+          chips.appendChild(
+            createElement("span", "legal-assignee-chip", a.assignee_name),
+          );
+        });
+      }
+
+      details.appendChild(chips);
+
+      if (task.due_date) {
+        details.appendChild(
+          createElement("div", "", `موعد الاستحقاق: ${task.due_date}`),
+        );
+      }
 
       details.appendChild(
         createElement(
@@ -468,6 +546,10 @@
 
       card.appendChild(buildLegalHistory(task));
 
+      if (isCoordinator()) {
+        card.appendChild(buildTaskEditor(task));
+      }
+
       const footer = createElement("div", "legal-task-footer");
 
       footer.appendChild(createElement("span", "", "حالة المتابعة"));
@@ -484,6 +566,12 @@
       });
 
       select.value = task.status;
+      if (
+        task.status === "completed" &&
+        window.currentLegalAccessLevel === "lawyer"
+      ) {
+        select.disabled = true;
+      }
 
       select.addEventListener("change", () => updateStatus(task, select));
 
@@ -1092,41 +1180,245 @@
     return panel;
   }
 
-  /* ========================================
-       CREATE NEW TASK
-    ======================================== */
+  function selectedLawyers(container) {
+    return Array.from(
+      container.querySelectorAll('input[type="checkbox"]:checked'),
+      (item) => item.value,
+    );
+  }
+
+  async function loadLawyerChoices(container, selected = []) {
+    container.dataset.ready = "false";
+    container.textContent = "جاري تحميل المحامين...";
+
+    try {
+      const { data, error } = await supabaseClient.rpc("dr_legal_list_lawyers");
+
+      if (error) throw error;
+
+      if (!container.isConnected || !isSectionOpen() || !isCoordinator())
+        return false;
+
+      container.replaceChildren();
+
+      for (const lawyer of data || []) {
+        const label = createElement("label", "legal-lawyer-option");
+        const input = document.createElement("input");
+
+        input.type = "checkbox";
+        input.value = lawyer.assignee_id;
+        input.checked = selected.includes(lawyer.assignee_id);
+
+        label.append(input, createElement("span", "", lawyer.assignee_name));
+
+        container.appendChild(label);
+      }
+
+      if (!(data || []).length) {
+        container.textContent = "لا توجد حسابات محامين نشطة.";
+      }
+
+      if (
+        selected.some((id) => !(data || []).some((l) => l.assignee_id === id))
+      ) {
+        container.appendChild(
+          createElement(
+            "small",
+            "",
+            "بعض المكلفين غير نشطين؛ حفظ التكليفات الجديدة سيسحب تكليفهم.",
+          ),
+        );
+      }
+
+      container.dataset.ready = "true";
+      return true;
+    } catch (error) {
+      console.error("LEGAL LAWYERS ERROR:", error);
+      container.textContent = "تعذر تحميل قائمة المحامين. أعد فتح النموذج.";
+      return false;
+    }
+  }
+
+  async function saveEditorAction(button, rpcName, params, message) {
+    if (!isCoordinator() || !isSectionOpen() || writing) return;
+
+    writing = true;
+    button.disabled = true;
+    clearMessage();
+
+    try {
+      const { error } = await supabaseClient.rpc(rpcName, params);
+
+      if (error) throw error;
+
+      await loadTasks();
+      notify(message);
+    } catch (error) {
+      console.error("LEGAL EDIT ERROR:", error);
+
+      notify("تعذر حفظ التعديل. تحقق من البيانات وحاول مجدداً.", "error");
+    } finally {
+      writing = false;
+      button.disabled = false;
+    }
+  }
+
+  function buildTaskEditor(task) {
+    const panel = createElement("details", "legal-edit-panel");
+
+    panel.innerHTML = `
+    <summary>إدارة وتعديل المتابعة</summary>
+
+    <form class="legal-editor-form" data-editor="details">
+
+      <label>عنوان الموضوع
+        <input name="task_title"
+               type="text"
+               maxlength="300"
+               required>
+      </label>
+
+      <label>الجهة المعنية
+        <input name="task_entity"
+               type="text"
+               maxlength="300"
+               required>
+      </label>
+
+      <div class="legal-editor-grid">
+
+        <label>الأهمية
+          <select name="task_priority">
+            <option value="normal">عادية</option>
+            <option value="important">مهمة</option>
+            <option value="urgent">عاجلة</option>
+          </select>
+        </label>
+
+        <label>موعد الاستحقاق
+          <input type="date" name="task_due">
+        </label>
+
+      </div>
+
+      <button type="submit">حفظ معلومات المتابعة</button>
+
+    </form>
+
+    <form class="legal-editor-form" data-editor="assignments">
+
+      <strong>توزيع التكليفات</strong>
+
+      <div class="legal-assignee-picker"></div>
+
+      <button type="submit" disabled>حفظ التكليفات</button>
+
+    </form>
+  `;
+
+    const detailsForm = panel.querySelector('[data-editor="details"]');
+
+    const assignmentsForm = panel.querySelector('[data-editor="assignments"]');
+
+    const picker = assignmentsForm.querySelector(".legal-assignee-picker");
+
+    const detailsButton = detailsForm.querySelector('button[type="submit"]');
+
+    const assignmentsButton = assignmentsForm.querySelector(
+      'button[type="submit"]',
+    );
+
+    detailsForm.elements.namedItem("task_title").value = task.title;
+
+    detailsForm.elements.namedItem("task_entity").value = task.related_entity;
+
+    detailsForm.elements.namedItem("task_priority").value =
+      task.priority || "normal";
+
+    detailsForm.elements.namedItem("task_due").value = task.due_date || "";
+
+    panel.addEventListener("toggle", async () => {
+      if (!panel.open || !isCoordinator()) return;
+
+      assignmentsButton.disabled = true;
+
+      const ids = (task.assignments || []).map((a) => a.assignee_id);
+
+      assignmentsButton.disabled = !(await loadLawyerChoices(picker, ids));
+    });
+
+    detailsForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      const values = new FormData(detailsForm);
+
+      saveEditorAction(
+        detailsButton,
+        "dr_legal_update_task_details",
+        {
+          p_task_id: task.id,
+          p_title: String(values.get("task_title")).trim(),
+          p_related_entity: String(values.get("task_entity")).trim(),
+          p_priority: values.get("task_priority"),
+          p_due_date: values.get("task_due") || null,
+        },
+        "تم تعديل معلومات المتابعة.",
+      );
+    });
+
+    assignmentsForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      if (picker.dataset.ready !== "true") return;
+
+      const ids = selectedLawyers(picker);
+
+      if (!ids.length && !confirm("هل تريد سحب جميع التكليفات؟")) return;
+
+      saveEditorAction(
+        assignmentsButton,
+        "dr_legal_set_assignments",
+        {
+          p_task_id: task.id,
+          p_assignee_ids: ids,
+        },
+        "تم تحديث التكليفات.",
+      );
+    });
+
+    return panel;
+  }
 
   async function createTask(event) {
     event.preventDefault();
 
-    if (!isSectionOpen() || !isLegalUser() || writing) return;
+    if (!isSectionOpen() || !isCoordinator() || writing) return;
 
     const title = el("legalTaskTitle").value.trim();
-
     const entity = el("legalTaskEntity").value.trim();
+    const picker = el("legalNewAssignees");
+    const ids = selectedLawyers(picker);
 
-    if (!title || !entity) {
-      notify("يرجى إدخال عنوان الموضوع والجهة المعنية.", "error");
-
+    if (!title || !entity || picker.dataset.ready !== "true" || !ids.length) {
+      notify(
+        "يرجى إدخال العنوان والجهة واختيار محامٍ واحد على الأقل.",
+        "error",
+      );
       return;
     }
 
     writing = true;
-
     el("legalSaveTaskBtn").disabled = true;
-
     clearMessage();
 
     try {
-      const { error } = await supabaseClient
-        .from("legal_tasks")
-        .insert({
-          title: title,
-          related_entity: entity,
-          status: "not_started",
-        })
-        .select("id")
-        .single();
+      const { error } = await supabaseClient.rpc("dr_legal_create_task", {
+        p_title: title,
+        p_related_entity: entity,
+        p_priority: el("legalTaskPriority").value,
+        p_due_date: el("legalTaskDueDate").value || null,
+        p_assignee_ids: ids,
+      });
 
       if (error) throw error;
 
@@ -1138,14 +1430,12 @@
 
       switchTab(false);
 
-      notify("تم إنشاء المتابعة بنجاح.");
+      notify("تم إنشاء المتابعة وتوزيع التكليفات بنجاح.");
     } catch (error) {
       console.error("LEGAL CREATE ERROR:", error);
-
       notify("تعذر إنشاء المتابعة القانونية.", "error");
     } finally {
       writing = false;
-
       el("legalSaveTaskBtn").disabled = false;
     }
   }
@@ -1222,7 +1512,7 @@
     el("legalStatusFilter").hidden = archiveMode;
     el("legalArchiveDates").hidden = !archiveMode;
 
-    el("legalNewTaskBtn").hidden = archiveMode || !isLegalUser();
+    el("legalNewTaskBtn").hidden = archiveMode || !isCoordinator();
 
     el("legalTaskForm").hidden = true;
 
@@ -1237,12 +1527,18 @@
 
   el("legalTaskForm").addEventListener("submit", createTask);
 
-  el("legalNewTaskBtn").addEventListener("click", () => {
-    if (!isLegalUser()) return;
+  el("legalNewTaskBtn").addEventListener("click", async () => {
+    if (!isCoordinator() || writing) return;
 
+    el("legalTaskForm").reset();
     el("legalTaskForm").hidden = false;
+    el("legalSaveTaskBtn").disabled = true;
 
     el("legalTaskTitle").focus();
+
+    el("legalSaveTaskBtn").disabled = !(await loadLawyerChoices(
+      el("legalNewAssignees"),
+    ));
   });
 
   el("legalCancelTaskBtn").addEventListener("click", () => {

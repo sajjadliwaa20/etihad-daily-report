@@ -20567,7 +20567,7 @@ if (isQualitySubaccount()) {
         /* الحقول */
 
         document.querySelectorAll("input, textarea, select").forEach((el) => {
-
+if (el.closest("#legal")) return;
 if (isSugarQualityField(el.id)) {
   el.readOnly = true;
   return;
@@ -20599,7 +20599,7 @@ if (isSugarQualityField(el.id)) {
         /* أزرار الحفظ والاعتماد */
 
  document.querySelectorAll("button").forEach((button) => {
-
+if (button.closest("#legal")) return;
     /* =========================================
        أزرار الاعتماد لها نظام صلاحيات مستقل
        ولا يسمح لوضع تعديل الأدمن بإظهارها
@@ -21141,11 +21141,10 @@ const value = field.value;
                 cleanUrl.href
             );
 
-            const hasLegalAccess =
-                ["admin", "legal"].includes(role) &&
-                document.body.classList.contains(
-                    "dr-legal-access"
-                );
+           const hasLegalAccess =
+    ["management", "coordinator", "lawyer"].includes(
+        window.currentLegalAccessLevel
+    ) && document.body.classList.contains("dr-legal-access");
 
             if (!hasLegalAccess) return;
 

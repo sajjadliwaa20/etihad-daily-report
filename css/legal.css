@@ -722,3 +722,172 @@ body.dr-legal-user #historicalEditBar {
   color: #fca5a5;
   background: #3f2027;
 }
+/* ========================================
+   LEGAL — COORDINATOR & ASSIGNMENTS
+======================================== */
+
+#legal .legal-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#legal .legal-card-heading h3 {
+  flex: 1;
+  min-width: 0;
+}
+
+#legal .legal-priority-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+#legal .legal-priority-badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+#legal .legal-priority-badge[data-priority="normal"] {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+#legal .legal-priority-badge[data-priority="important"] {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+#legal .legal-priority-badge[data-priority="urgent"] {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.14);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+}
+
+#legal .legal-assignee-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+#legal .legal-assignee-chip {
+  display: inline-flex;
+  align-items: center;
+  background: #24364a;
+  border: 1px solid #40566d;
+  color: #dbeafe;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+#legal .legal-unassigned {
+  color: #fcd34d;
+  font-size: 12px;
+}
+
+#legal .legal-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#legal .legal-editor-grid label,
+#legal .legal-editor-form > label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  color: #cbd5e1;
+  font-size: 13px;
+}
+
+#legal .legal-editor-grid input,
+#legal .legal-editor-grid select,
+#legal .legal-editor-form > label input {
+  width: 100%;
+  min-width: 0;
+}
+
+#legal .legal-assignee-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 8px;
+}
+
+#legal .legal-lawyer-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+  background: #101a28;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+#legal .legal-lawyer-option:has(input:checked) {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: #2d8f76;
+  color: #a7f3d0;
+}
+
+#legal .legal-assignee-picker input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: #10b981;
+}
+
+#legal .legal-edit-panel {
+  padding: 12px;
+  background: #101a28;
+  border: 1px solid #334155;
+  border-radius: 12px;
+}
+
+#legal .legal-edit-panel summary {
+  color: #93c5fd;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#legal .legal-editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid #334155;
+}
+
+#legal .legal-editor-form button[type="submit"] {
+  background: #16684f;
+  border-color: #278767;
+  align-self: flex-start;
+}
+
+@media (max-width: 600px) {
+  #legal .legal-editor-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #legal .legal-editor-form button[type="submit"] {
+    width: 100%;
+  }
+}

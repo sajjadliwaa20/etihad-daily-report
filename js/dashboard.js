@@ -1997,8 +1997,30 @@ async function applyPermissions() {
   // LEGAL AFFAIRS PERMISSIONS
   // ========================================
 
-  const legalAccess =
-    data.is_active === true && (role === "admin" || role === "legal");
+  window.currentLegalAccessLevel = null;
+
+  const legalCandidate =
+    role === "admin" ||
+    role === "legal" ||
+    (role === "executive" &&
+      userEmail.toLowerCase() === "ali.helal@etihad.local");
+
+  if (data.is_active === true && legalCandidate) {
+    const { data: level, error: legalError } = await supabaseClient.rpc(
+      "dr_legal_access_level",
+    );
+
+    if (
+      !legalError &&
+      ["management", "coordinator", "lawyer"].includes(level)
+    ) {
+      window.currentLegalAccessLevel = level;
+    } else if (legalError) {
+      console.error("LEGAL ACCESS ERROR:", legalError);
+    }
+  }
+
+  const legalAccess = window.currentLegalAccessLevel !== null;
 
   document.body.classList.toggle("dr-legal-access", legalAccess);
 
@@ -2009,7 +2031,15 @@ async function applyPermissions() {
   const legalCurrentUser = document.getElementById("legalCurrentUser");
 
   if (legalCurrentUser) {
-    legalCurrentUser.textContent = legalAccess ? data.name || userEmail : "";
+    const legalLabels = {
+      management: "إدارة المصانع",
+      coordinator: "المنسق القانوني",
+      lawyer: "محامٍ",
+    };
+
+    legalCurrentUser.textContent = legalAccess
+      ? `${data.name || userEmail} | ${legalLabels[window.currentLegalAccessLevel]}`
+      : "";
   }
 
   if (role === "legal") {
