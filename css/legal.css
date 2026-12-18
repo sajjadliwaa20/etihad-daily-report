@@ -891,3 +891,162 @@ body.dr-legal-user #historicalEditBar {
     width: 100%;
   }
 }
+/* ========================================
+   LEGAL — ANALYTICS & WORKLOAD
+======================================== */
+
+#legal .legal-overview-label {
+  color: #94a3b8;
+  font-size: 13px;
+  padding: 0 4px;
+}
+
+#legal .legal-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 12px;
+}
+
+#legal .legal-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 17px;
+  border: 1px solid #334155;
+  border-inline-start: 3px solid var(--stat-color);
+  background: linear-gradient(145deg, #1c2c3e, #142131);
+  border-radius: 14px;
+}
+
+#legal .legal-stat-card[data-color="blue"] {
+  --stat-color: #60a5fa;
+}
+
+#legal .legal-stat-card[data-color="red"] {
+  --stat-color: #fb7185;
+}
+
+#legal .legal-stat-card[data-color="amber"] {
+  --stat-color: #fbbf24;
+}
+
+#legal .legal-stat-card[data-color="green"] {
+  --stat-color: #34d399;
+}
+
+#legal .legal-stat-card[data-color="slate"] {
+  --stat-color: #94a3b8;
+}
+
+#legal .legal-stat-label {
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#legal .legal-stat-number {
+  font-size: 30px;
+  line-height: 1.2;
+  color: var(--stat-color);
+  font-variant-numeric: tabular-nums;
+}
+
+#legal .legal-workload {
+  background: #142131;
+  border: 1px solid #334155;
+  border-radius: 14px;
+  padding: 15px;
+}
+
+#legal .legal-workload summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  color: #93c5fd;
+}
+
+#legal .legal-workload-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+#legal .legal-workload-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 12px;
+  background: #101a28;
+}
+
+#legal button.legal-workload-name {
+  color: #93c5fd;
+  background: transparent;
+  border: 0;
+  padding: 4px;
+  text-align: right;
+}
+
+#legal .legal-workload-values {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#legal .legal-workload-chip {
+  background: #24364a;
+  color: #cbd5e1;
+  padding: 6px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+
+#legal .legal-workload-chip[data-metric="active"] {
+  color: #93c5fd;
+}
+
+#legal .legal-workload-chip[data-metric="completed"] {
+  color: #6ee7b7;
+  background: #173d32;
+}
+
+#legal .legal-workload-chip[data-metric="overdue"] {
+  color: #fda4af;
+  background: #402530;
+}
+
+#legal .legal-history-row[data-event="assignee_added"] {
+  border-inline-start-color: #60a5fa;
+}
+
+#legal .legal-history-row[data-event="assignee_removed"] {
+  border-inline-start-color: #fb7185;
+}
+
+#legal .legal-history-row[data-event="task_updated"] {
+  border-inline-start-color: #fbbf24;
+}
+
+#legal .legal-history-row[data-event="attachment_added"] {
+  border-inline-start-color: #a78bfa;
+}
+
+#legal .legal-history-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  #legal .legal-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #legal .legal-stat-number {
+    font-size: 26px;
+  }
+}

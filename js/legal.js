@@ -85,7 +85,21 @@
                 </button>
 
             </div>
+<div class="legal-overview-label">
+    ملخص جميع المتابعات ضمن صلاحيتك
+</div>
 
+<div id="legalStats" class="legal-stats"></div>
+
+<details id="legalWorkload" class="legal-workload" hidden>
+
+    <summary>توزيع المهام على المحامين</summary>
+
+    <div id="legalWorkloadList"
+         class="legal-workload-list">
+    </div>
+
+</details>
             <form id="legalTaskForm" class="legal-form" hidden>
 
                 <h3>إضافة متابعة قانونية</h3>
@@ -168,7 +182,21 @@
                     <option value="in_progress">قيد العمل</option>
                     <option value="near_completion">شارفت على الانتهاء</option>
                 </select>
+<select id="legalPriorityFilter" aria-label="مستوى الأهمية">
+    <option value="">جميع الأولويات</option>
+    <option value="normal">عادية</option>
+    <option value="important">مهمة</option>
+    <option value="urgent">عاجلة</option>
+</select>
 
+<select id="legalAssigneeFilter"
+        aria-label="المحامي المكلف"
+        hidden>
+
+    <option value="">جميع المحامين</option>
+    <option value="unassigned">غير موزعة</option>
+
+</select>
             </div>
 
 
@@ -286,9 +314,123 @@
     });
   }
 
-  /* ========================================
-       LOAD TASKS
-    ======================================== */
+  function renderLegalDashboard(summary, workload) {
+    const stats = el("legalStats");
+
+    const isSupervisor = ["management", "coordinator"].includes(
+      window.currentLegalAccessLevel,
+    );
+
+    const items = [
+      ["active", "متابعات نشطة", "blue"],
+      ["urgent", "عاجلة ونشطة", "red"],
+      ["overdue", "متأخرة", "amber"],
+      ["completed", "منجزة", "green"],
+    ];
+
+    if (isSupervisor) {
+      items.push(["unassigned", "غير موزعة ونشطة", "slate"]);
+    }
+
+    stats.replaceChildren();
+
+    items.forEach(([key, label, color]) => {
+      const card = createElement("div", "legal-stat-card");
+
+      card.dataset.color = color;
+
+      card.append(
+        createElement("span", "legal-stat-label", label),
+        createElement("strong", "legal-stat-number", String(summary[key] ?? 0)),
+      );
+
+      stats.appendChild(card);
+    });
+
+    const panel = el("legalWorkload");
+    const list = el("legalWorkloadList");
+    const filter = el("legalAssigneeFilter");
+
+    panel.hidden = !isSupervisor;
+    filter.hidden = !isSupervisor;
+
+    list.replaceChildren();
+
+    if (!isSupervisor) {
+      filter.value = "";
+      return;
+    }
+
+    const oldValue = filter.value;
+
+    const oldLabel = filter.selectedOptions[0]?.textContent || "محامٍ سابق";
+
+    filter.replaceChildren(
+      new Option("جميع المحامين", ""),
+      new Option("غير موزعة", "unassigned"),
+    );
+
+    for (const lawyer of workload || []) {
+      const name =
+        lawyer.assignee_name + (lawyer.is_active ? "" : " (غير نشط)");
+
+      filter.add(new Option(name, lawyer.assignee_id));
+
+      const row = createElement("div", "legal-workload-row");
+
+      const nameBtn = createElement("button", "legal-workload-name", name);
+
+      nameBtn.type = "button";
+
+      nameBtn.addEventListener("click", () => {
+        if (writing) return;
+
+        filter.value = lawyer.assignee_id;
+        currentPage = 0;
+
+        loadTasks();
+      });
+
+      const totals = createElement("div", "legal-workload-values");
+
+      const parts = [
+        ["active", "نشطة"],
+        ["not_started", "لم تبدأ"],
+        ["pending", "معلقة"],
+        ["in_progress", "قيد العمل"],
+        ["near_completion", "قاربت الإنجاز"],
+        ["completed", "منجزة"],
+        ["overdue", "متأخرة"],
+      ];
+
+      parts.forEach(([key, label]) => {
+        const cell = createElement(
+          "span",
+          "legal-workload-chip",
+          `${label}: ${lawyer[key] ?? 0}`,
+        );
+
+        cell.dataset.metric = key;
+        totals.appendChild(cell);
+      });
+
+      row.append(nameBtn, totals);
+      list.appendChild(row);
+    }
+
+    if (!list.childElementCount) {
+      list.textContent = "لا توجد حسابات محامين أو تكليفات.";
+    }
+
+    if (
+      oldValue &&
+      !Array.from(filter.options).some((o) => o.value === oldValue)
+    ) {
+      filter.add(new Option(oldLabel, oldValue));
+    }
+
+    filter.value = oldValue;
+  }
 
   async function loadTasks() {
     if (!isSectionOpen()) return;
@@ -300,93 +442,54 @@
     el("legalPreviousBtn").disabled = true;
     el("legalNextBtn").disabled = true;
 
+    const dateFrom = archiveMode ? el("legalDateFrom").value : "";
+
+    const dateTo = archiveMode ? el("legalDateTo").value : "";
+
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      el("legalTaskList").textContent = "الفترة الزمنية غير صحيحة.";
+
+      el("legalResultCount").textContent = "";
+      el("legalPageNumber").textContent = "—";
+
+      notify("تاريخ البداية يجب أن يسبق تاريخ النهاية.", "error");
+
+      return;
+    }
+
     try {
-      let query = supabaseClient.from("legal_tasks").select(
-        `id,
-                    title,
-                    related_entity,
-                    created_by_name,
-                    status,
-                    created_at,
-                    updated_at,
-                    completed_at,
-                   completed_by_name,
-                    priority,
-                    due_date,
-                    assignments:legal_task_assignments(
-                      assignee_id,
-                      assignee_name
-                    )`,
-        { count: "exact" },
-      );
-
-      if (archiveMode) {
-        query = query.eq("status", "completed");
-
-        const dateFrom = el("legalDateFrom").value;
-
-        const dateTo = el("legalDateTo").value;
-
-        if (dateFrom && dateTo && dateFrom > dateTo) {
-          el("legalTaskList").textContent = "الفترة الزمنية غير صحيحة.";
-
-          el("legalResultCount").textContent = "";
-          el("legalPageNumber").textContent = "—";
-
-          notify("تاريخ البداية يجب أن يسبق تاريخ النهاية.", "error");
-
-          return;
-        }
-
-        if (dateFrom) {
-          const startDate = new Date(
-            dateFrom + "T00:00:00+03:00",
-          ).toISOString();
-
-          query = query.gte("completed_at", startDate);
-        }
-
-        if (dateTo) {
-          const nextDay = new Date(
-            Date.parse(dateTo + "T00:00:00+03:00") + 86400000,
-          ).toISOString();
-
-          query = query.lt("completed_at", nextDay);
-        }
-      } else {
-        query = query.neq("status", "completed");
-
-        const selectedStatus = el("legalStatusFilter").value;
-
-        if (selectedStatus) {
-          query = query.eq("status", selectedStatus);
-        }
-      }
-
-      const search = el("legalSearchInput").value.trim();
-
-      const searchField = el("legalSearchField").value;
-
-      const allowedFields = ["title", "related_entity", "created_by_name"];
-
-      if (search && allowedFields.includes(searchField)) {
-        query = query.ilike(searchField, `%${search}%`);
-      }
-
       const from = currentPage * pageSize;
 
-      const { data, error, count } = await query
-        .order(archiveMode ? "completed_at" : "created_at", {
-          ascending: false,
-        })
-        .order("id", { ascending: false })
-        .range(from, from + pageSize - 1);
+      const isSupervisor = ["management", "coordinator"].includes(
+        window.currentLegalAccessLevel,
+      );
+
+      const { data, error } = await supabaseClient.rpc("dr_legal_task_page", {
+        p_archive: archiveMode,
+
+        p_status: archiveMode ? null : el("legalStatusFilter").value || null,
+
+        p_priority: el("legalPriorityFilter").value || null,
+
+        p_assignee: isSupervisor
+          ? el("legalAssigneeFilter").value || null
+          : null,
+
+        p_search_field: el("legalSearchField").value,
+        p_search: el("legalSearchInput").value.trim(),
+
+        p_date_from: dateFrom || null,
+        p_date_to: dateTo || null,
+
+        p_offset: from,
+        p_limit: pageSize,
+      });
 
       if (thisRequest !== requestId || !isSectionOpen()) return;
 
       if (error) throw error;
 
-      const total = count || 0;
+      const total = Number(data.total || 0);
 
       if (currentPage > 0 && from >= total) {
         currentPage = Math.max(0, Math.ceil(total / pageSize) - 1);
@@ -394,7 +497,9 @@
         return loadTasks();
       }
 
-      renderTasks(data || []);
+      renderLegalDashboard(data.summary || {}, data.workload || []);
+
+      renderTasks(data.tasks || []);
 
       el("legalResultCount").textContent = `عدد المتابعات: ${total}`;
 
@@ -415,10 +520,13 @@
 
       el("legalResultCount").textContent = "";
 
+      el("legalStats").textContent = "تعذر تحميل الإحصائيات.";
+
+      el("legalWorkloadList").replaceChildren();
+
       notify("فشل تحميل المتابعات. حاول التحديث.", "error");
     }
   }
-
   /* ========================================
        SAFE ELEMENT CREATION
     ======================================== */
@@ -701,24 +809,17 @@
       try {
         const from = page * historyPageSize;
 
-        const { data, error, count } = await supabaseClient
-          .from("legal_task_history")
-          .select(
-            `id,
-                         old_status,
-                         new_status,
-                         changed_by_name,
-                         changed_at`,
-            { count: "exact" },
-          )
-          .eq("task_id", task.id)
-          .order("changed_at", {
-            ascending: false,
-          })
-          .order("id", {
-            ascending: false,
-          })
-          .range(from, from + historyPageSize - 1);
+        const { data: result, error } = await supabaseClient.rpc(
+          "dr_legal_get_history",
+          {
+            p_task_id: task.id,
+            p_offset: from,
+            p_limit: historyPageSize,
+          },
+        );
+
+        const data = result?.events || [];
+        const count = Number(result?.total || 0);
 
         if (error) throw error;
 
@@ -739,41 +840,103 @@
         }
 
         data.forEach((event) => {
+          const meta = event.event_data || {};
+
           const row = createElement("div", "legal-history-row");
 
-          row.dataset.status = event.new_status;
+          row.dataset.event = event.event_type;
 
-          const name = createElement(
-            "strong",
-            "legal-history-name",
-            event.changed_by_name,
-          );
-
-          const description = createElement("div", "legal-history-description");
-
-          if (event.old_status === null) {
-            description.textContent = "إنشاء المتابعة";
-          } else {
-            description.textContent =
-              "تغيير الحالة من " +
-              (statuses[event.old_status] || event.old_status) +
-              " إلى " +
-              (statuses[event.new_status] || event.new_status);
+          if (meta.new_status) {
+            row.dataset.status = meta.new_status;
           }
 
-          const status = createElement(
-            "span",
-            "legal-history-status",
-            statuses[event.new_status] || event.new_status,
-          );
+          let label = "عملية";
+          let description = "";
 
-          const date = createElement(
-            "small",
-            "legal-history-date",
-            formatDate(event.changed_at),
-          );
+          switch (event.event_type) {
+            case "task_created":
+              label = "إنشاء";
+              description = "إنشاء المتابعة";
+              break;
 
-          row.append(name, description, status, date);
+            case "status_changed":
+              label = statuses[meta.new_status] || "تحديث الحالة";
+
+              description = `تغيير الحالة من ${statuses[meta.old_status] || "—"} إلى ${label}`;
+
+              break;
+
+            case "assignee_added":
+              label = "تكليف";
+
+              description = `تكليف المحامي: ${meta.assignee_name || "—"}`;
+
+              break;
+
+            case "assignee_removed":
+              label = "سحب تكليف";
+
+              description = `سحب تكليف المحامي: ${meta.assignee_name || "—"}`;
+
+              break;
+
+            case "attachment_added":
+              label = "مرفق";
+
+              description = `إضافة ملف: ${meta.file_name || "—"}`;
+
+              break;
+
+            case "task_updated": {
+              label = "تعديل";
+
+              const fields = {
+                title: "العنوان",
+                related_entity: "الجهة",
+                priority: "الأهمية",
+                due_date: "الاستحقاق",
+              };
+
+              const before = meta.before || {};
+              const after = meta.after || {};
+
+              const display = (key, value) =>
+                key === "priority"
+                  ? priorities[value] || value || "—"
+                  : value || "—";
+
+              const changes = Object.entries(fields)
+
+                .filter(([key]) => before[key] !== after[key])
+
+                .map(
+                  ([key, name]) =>
+                    `${name}: من ${display(key, before[key])} إلى ${display(key, after[key])}`,
+                );
+
+              description = changes.join(" | ") || "تعديل معلومات المتابعة";
+
+              break;
+            }
+          }
+
+          row.append(
+            createElement(
+              "strong",
+              "legal-history-name",
+              event.actor_name || "—",
+            ),
+
+            createElement("div", "legal-history-description", description),
+
+            createElement("span", "legal-history-status", label),
+
+            createElement(
+              "small",
+              "legal-history-date",
+              formatDate(event.occurred_at),
+            ),
+          );
 
           list.appendChild(row);
         });
@@ -1427,7 +1590,8 @@
 
       el("legalSearchInput").value = "";
       el("legalStatusFilter").value = "";
-
+      el("legalPriorityFilter").value = "";
+      el("legalAssigneeFilter").value = "";
       switchTab(false);
 
       notify("تم إنشاء المتابعة وتوزيع التكليفات بنجاح.");
@@ -1618,7 +1782,12 @@
     }, 350);
   });
 
-  ["legalSearchField", "legalStatusFilter"].forEach((id) => {
+  [
+    "legalSearchField",
+    "legalStatusFilter",
+    "legalPriorityFilter",
+    "legalAssigneeFilter",
+  ].forEach((id) => {
     el(id).addEventListener("change", () => {
       currentPage = 0;
 
@@ -1838,7 +2007,15 @@
       requestId++;
 
       el("legalTaskList").replaceChildren();
+      el("legalStats").replaceChildren();
+      el("legalWorkloadList").replaceChildren();
 
+      el("legalWorkload").hidden = true;
+
+      el("legalAssigneeFilter").value = "";
+      el("legalAssigneeFilter").hidden = true;
+
+      el("legalPriorityFilter").value = "";
       el("legalTaskForm").reset();
 
       el("legalTaskForm").hidden = true;
