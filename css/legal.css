@@ -1050,3 +1050,87 @@ body.dr-legal-user #historicalEditBar {
     font-size: 26px;
   }
 }
+
+/* ========================================
+   LEGAL — WHATSAPP CONTACT
+======================================== */
+
+.legal-assignee-chip {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.legal-wa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  padding: 6px 12px;
+
+  min-height: 34px;
+
+  background: linear-gradient(135deg, #128c58, #087548);
+
+  color: #ffffff;
+
+  border: 1px solid rgba(37, 211, 102, 0.4);
+  border-radius: 20px;
+
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+
+  cursor: pointer;
+
+  box-shadow: 0 3px 8px rgba(18, 140, 88, 0.18);
+
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+.legal-wa::before {
+  content: "";
+
+  width: 16px;
+  height: 16px;
+
+  background-color: currentColor;
+
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 11.5a9 9 0 0 1-13.5 7.8L3 21l1.5-4.5A9 9 0 1 1 21 11.5Z'/%3E%3Cpath d='M8 7.5c-2 2 3 8 7 8l1.5-2-3-1.5-1 1c-1.5-.8-2-1.5-2.5-2.5l1-1-1.5-3Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.legal-wa:hover {
+  transform: translateY(-2px);
+
+  background: linear-gradient(135deg, #159c63, #087548);
+
+  box-shadow: 0 5px 14px rgba(18, 140, 88, 0.32);
+}
+
+.legal-wa:active {
+  transform: scale(0.96);
+}
+
+.legal-wa:disabled {
+  opacity: 0.55;
+  cursor: wait;
+  transform: none;
+}
+
+.legal-wa:focus-visible {
+  outline: 3px solid #25d366;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .legal-wa {
+    min-height: 40px;
+    padding: 7px 13px;
+  }
+}

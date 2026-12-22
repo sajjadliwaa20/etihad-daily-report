@@ -608,9 +608,71 @@
         );
       } else {
         assignments.forEach((a) => {
-          chips.appendChild(
-            createElement("span", "legal-assignee-chip", a.assignee_name),
+          const chip = createElement(
+            "span",
+            "legal-assignee-chip",
+            a.assignee_name,
           );
+
+          if (
+            ["management", "coordinator"].includes(
+              window.currentLegalAccessLevel,
+            )
+          ) {
+            const btn = createElement("button", "legal-wa", "واتساب");
+
+            btn.type = "button";
+
+            btn.setAttribute("aria-label", "فتح واتساب " + a.assignee_name);
+
+            btn.onclick = async (event) => {
+              event.stopPropagation();
+
+              const tab = window.open("about:blank", "_blank");
+
+              if (tab) tab.opener = null;
+
+              btn.disabled = true;
+
+              try {
+                const { data, error } = await supabaseClient.rpc(
+                  "dr_legal_whatsapp",
+                  {
+                    p_task: task.id,
+                    p_lawyer: a.assignee_id,
+                  },
+                );
+
+                if (error) throw error;
+
+                if (!/^9647[0-9]{9}$/.test(data || "")) {
+                  tab?.close();
+
+                  notify("لا يوجد رقم صالح أو لم يعد التكليف متاحاً.", "error");
+
+                  return;
+                }
+
+                const url = "https://wa.me/" + data;
+
+                if (tab) {
+                  tab.location.replace(url);
+                } else {
+                  window.location.assign(url);
+                }
+              } catch {
+                tab?.close();
+
+                notify("تعذر فتح واتساب. أعد المحاولة.", "error");
+              } finally {
+                btn.disabled = false;
+              }
+            };
+
+            chip.appendChild(btn);
+          }
+
+          chips.appendChild(chip);
         });
       }
 
