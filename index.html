@@ -13847,77 +13847,26 @@ PKF
 
         </div>
 
+<!-- ======================================
+     FEED RAW MATERIAL SANKEY
+======================================= -->
 
-        <div class="feed-consumption-overview">
-
-          <div class="feed-consumption-wheel-area">
-
-            <div
-              id="feedConsumptionWheel"
-              class="feed-consumption-wheel"
-            >
-
-              <div class="feed-wheel-center">
-
-                <strong id="feedWheelTotal">
-                  0.00
-                </strong>
-
-                <span>طن</span>
-
-              </div>
-
-            </div>
-
-          </div>
-
-
-          <div class="feed-consumption-legend">
-
-            <div class="feed-legend-item">
-              <span class="feed-legend-dot grains"></span>
-
-              <div>
-                <b>الحبوب</b>
-                <small id="feedGroupGrains">0 طن · 0%</small>
-              </div>
-            </div>
-
-
-            <div class="feed-legend-item">
-              <span class="feed-legend-dot protein"></span>
-
-              <div>
-                <b>البروتينات والمرتجعات</b>
-                <small id="feedGroupProtein">0 طن · 0%</small>
-              </div>
-            </div>
-
-
-            <div class="feed-legend-item">
-              <span class="feed-legend-dot oils"></span>
-
-              <div>
-                <b>الزيوت والدهون</b>
-                <small id="feedGroupOils">0 طن · 0%</small>
-              </div>
-            </div>
-
-
-            <div class="feed-legend-item">
-              <span class="feed-legend-dot additives"></span>
-
-              <div>
-                <b>الإضافات والمعادن</b>
-                <small id="feedGroupAdditives">0 طن · 0%</small>
-              </div>
-            </div>
-
-          </div>
-
-        </div>
-
-
+<div
+  id="feedFlow"
+  style="
+    width:100%;
+    min-width:0;
+    overflow-x:auto;
+    direction:rtl;
+    background:#22343d;
+    border:1px solid rgba(255,255,255,0.08);
+    border-radius:18px;
+    padding:14px;
+    box-sizing:border-box;
+    scrollbar-width:thin;
+    -webkit-overflow-scrolling:touch;
+  "
+></div>
         <!-- الحبوب -->
 
         <div class="feed-material-group">
@@ -15602,6 +15551,42 @@ function updateFeedDashboardKPIs() {
 /* =========================================================
    FEED — RAW MATERIAL CONSUMPTION
    ========================================================= */
+/* ==========================================
+   FEED — SMART REALTIME REFRESH
+========================================== */
+
+const feedRawIds = new Set([
+  "corn",
+  "wheat",
+  "feed_flour",
+  "rework",
+  "soya",
+  "soyaoil",
+  "mixedoil",
+  "oilenoil",
+  "molasses",
+  "formaldyhade",
+  "coarselime",
+  "finelime"
+]);
+
+let feedFrame = 0;
+
+function scheduleFeedRefresh(id) {
+
+  if (!feedRawIds.has(id) || feedFrame) {
+    return;
+  }
+
+  feedFrame = requestAnimationFrame(() => {
+
+    feedFrame = 0;
+
+    refreshFeedConsumption();
+
+  });
+
+}
 
 function refreshFeedConsumption() {
 
@@ -20089,7 +20074,7 @@ if (element) {
   }
 
   element.value = row.field_value;
-
+scheduleFeedRefresh(row.field_name);
                 const factory = window.fieldFactoryById.get(row.field_name);
 
                 if (factory) {

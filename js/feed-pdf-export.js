@@ -360,7 +360,306 @@
       "</div>"
     );
   }
+  /* ==========================================
+   ETIHAD — FEED SANKEY SYSTEM
+   Website + PDF
+========================================== */
 
+  function drawFeedFlow(groups, total, dark = false) {
+    const c = document.createElement("canvas");
+
+    c.width = 1680;
+    c.height = 1380;
+
+    const p = c.getContext("2d");
+
+    p.scale(2, 2);
+    p.direction = "ltr";
+
+    const bg = dark ? "#22343d" : "#ffffff";
+
+    const ink = dark ? "#f4f9fa" : "#173f3b";
+
+    const muted = dark ? "#bfd1d6" : "#476761";
+
+    const palette = ["#eab454", "#72c5a8", "#72b5ee", "#c7abef"];
+
+    /* تنسيق الأرقام */
+
+    const num = (v) =>
+      v == null
+        ? "—"
+        : v.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 3,
+          });
+
+    /* حساب النسبة */
+
+    const pct = (v) => {
+      if (v == null || !total) return "—";
+
+      const n = (v * 100) / total;
+
+      return n > 0 && n < 0.01 ? "<0.01%" : n.toFixed(2) + "%";
+    };
+
+    /* رسم النصوص */
+
+    function text(s, x, y, w, size = 15, color = ink) {
+      p.fillStyle = color;
+
+      p.font = "bold " + size + "px Arial";
+
+      p.textAlign = "center";
+
+      p.fillText(s, x, y, w);
+    }
+
+    /* رسم الأعمدة */
+
+    function bar(x, y, h, color) {
+      p.fillStyle = color;
+
+      p.fillRect(x, y, 8, h);
+    }
+
+    /* رسم مسارات التدفق */
+
+    function band(x, y, X, Y, h, color) {
+      if (!h) return;
+
+      const m = (x + X) / 2;
+
+      p.beginPath();
+
+      p.moveTo(x, y);
+
+      p.bezierCurveTo(m, y, m, Y, X, Y);
+
+      p.lineTo(X, Y + h);
+
+      p.bezierCurveTo(m, Y + h, m, y + h, x, y + h);
+
+      p.closePath();
+
+      p.fillStyle = color;
+
+      p.globalAlpha = dark ? 0.58 : 0.43;
+
+      p.fill();
+
+      p.globalAlpha = 1;
+    }
+
+    /* الخلفية */
+
+    p.fillStyle = bg;
+
+    p.fillRect(0, 0, 840, 690);
+
+    const rows = groups.flatMap((g) => g.items);
+
+    /* التحقق من البيانات */
+
+    if (
+      rows.some((t) => t.value < 0) ||
+      (total != null && !Number.isFinite(total))
+    ) {
+      text("راجع قيم الخامات قبل عرض المخطط", 420, 340, 650, 20);
+
+      return c;
+    }
+
+    /* مقياس عرض التدفقات */
+
+    const k = total > 0 ? 210 / total : 0;
+
+    let y = 54;
+
+    let dest = 234;
+
+    /* عناوين الأعمدة */
+
+    text("الخامة", 756, 27, 150);
+
+    text("الحصة", 640, 27, 65);
+
+    text("طن", 564, 27, 80);
+
+    text("مجموعة الخامات", 267, 27, 175);
+
+    text("الإجمالي", 58, 27, 110);
+
+    /* إجمالي الاستهلاك */
+
+    text(num(total), 58, 337, 103, 21);
+
+    text("طن", 58, 361, 90, 16, muted);
+
+    /* رسم المجموعات */
+
+    groups.forEach((g, i) => {
+      const color = dark ? palette[i] : g.color;
+
+      const h = g.total * k;
+
+      const mid = y + (30 * g.items.length + h) / 2;
+
+      let destGroup = mid - h / 2;
+
+      /* من المجموعة إلى الإجمالي */
+
+      band(360, destGroup, 124, dest, h, color);
+
+      bar(116, dest, h, color);
+
+      bar(360, destGroup, h, color);
+
+      dest += h;
+
+      /* خلفية اسم المجموعة */
+
+      p.fillStyle = bg;
+
+      p.fillRect(177, mid - 24, 174, 48);
+
+      text(g.name, 264, mid - 4, 165);
+
+      text(
+        num(g.total) + "  ·  " + pct(g.total),
+        264,
+        mid + 16,
+        168,
+        14,
+        muted,
+      );
+
+      /* ترتيب المواد داخل كل مجموعة */
+
+      const sortedItems = [...g.items].sort(
+        (a, b) => (b.value ?? -1) - (a.value ?? -1),
+      );
+
+      for (const t of sortedItems) {
+        const w = t.value * k;
+
+        const cy = y + 15 + w / 2;
+
+        /* من المادة إلى مجموعتها */
+
+        band(510, y + 15, 368, destGroup, w, color);
+
+        bar(510, y + 15, w, color);
+
+        /* اسم المادة */
+
+        text(t.name, 756, cy + 5, 156);
+
+        /* النسبة */
+
+        text(pct(t.value), 640, cy + 5, 61, 13, muted);
+
+        /* الكمية */
+
+        text(num(t.value), 564, cy + 5, 77, 14);
+
+        destGroup += w;
+
+        y += 30 + w;
+      }
+
+      y += 14;
+    });
+
+    /* توضيح القيم غير المسجلة */
+
+    if (rows.some((t) => t.value == null)) {
+      text(
+        "— تعني غير مسجّل، والنسب محسوبة من الكميات المسجّلة فقط",
+        420,
+        678,
+        790,
+        14,
+        muted,
+      );
+    }
+
+    return c;
+  }
+
+  /* ==========================================
+   FEED SANKEY — LIVE WEBSITE RENDERER
+========================================== */
+
+  const flowHost = document.getElementById("feedFlow");
+
+  const rawTotal = document.getElementById("feedRawTotal");
+
+  let flowFrame = 0;
+
+  let lastFlow = "";
+
+  function queueFeedFlow() {
+    if (!flowHost || flowFrame) return;
+
+    flowFrame = requestAnimationFrame(() => {
+      flowFrame = 0;
+
+      const { groups, consumption } = collectReportData();
+
+      const key = JSON.stringify(groups);
+
+      /* عدم إعادة الرسم عند ثبات البيانات */
+
+      if (key === lastFlow) return;
+
+      const c = drawFeedFlow(groups, consumption, true);
+
+      c.style.cssText = `
+      display: block;
+      width: 100%;
+      min-width: 760px;
+    `;
+
+      c.setAttribute("role", "img");
+
+      c.setAttribute(
+        "aria-label",
+        "توزيع الخامات بالطن، الإجمالي " + (consumption ?? "غير مسجل"),
+      );
+
+      flowHost.replaceChildren(c);
+
+      lastFlow = key;
+
+      /* حركة ظهور احترافية */
+
+      if (
+        c.animate &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        c.animate([{ opacity: 0.76 }, { opacity: 1 }], {
+          duration: 260,
+          easing: "ease-out",
+        });
+      }
+    });
+  }
+
+  /* مراقبة تحديث إجمالي الاستهلاك */
+
+  if (flowHost && rawTotal) {
+    new MutationObserver(queueFeedFlow).observe(rawTotal, {
+      childList: true,
+
+      characterData: true,
+
+      subtree: true,
+    });
+
+    queueFeedFlow();
+  }
   function materialsDashboard(groups, consumption) {
     const colors = [
       "#147d64",
@@ -405,48 +704,21 @@
       "</strong>" +
       "</div>" +
       "</div>";
+    /* ======================================
+       SANKEY — PDF EXPORT
+    ====================================== */
 
-    html += '<div class="feed-pdf-material-grid">';
+    const chart = drawFeedFlow(groups, consumption, false);
 
-    items.forEach((item, index) => {
-      const width =
-        item.value === null ? 0 : Math.max(0, (item.value / maxValue) * 100);
-
-      const percentage =
-        item.value === null || !consumption
-          ? "غير مسجل"
-          : ((item.value / consumption) * 100).toFixed(1) +
-            "% من إجمالي الاستهلاك";
-
-      const color = colors[index % colors.length];
-
-      html +=
-        '<div class="feed-pdf-material-card">' +
-        '<div class="feed-pdf-material-top">' +
-        "<strong>" +
-        escapeHtml(item.name) +
-        "</strong>" +
-        "<b>" +
-        fmt(item.value) +
-        " <small>طن</small>" +
-        "</b>" +
-        "</div>" +
-        '<div class="feed-pdf-material-track">' +
-        '<div style="width:' +
-        width.toFixed(1) +
-        "%;background:" +
-        color +
-        '"></div>' +
-        "</div>" +
-        '<small class="feed-pdf-material-share">' +
-        percentage +
-        "</small>" +
-        "</div>";
-    });
-
-    html += "</div>";
-
-    return html;
+    return (
+      html +
+      "<img " +
+      'alt="تدفق الخامات" ' +
+      'style="display:block;width:100%;height:auto" ' +
+      'src="' +
+      chart.toDataURL("image/png") +
+      '">'
+    );
   }
 
   async function captureFeedCumulative(reportDate) {
@@ -981,9 +1253,9 @@
     // الصفحة الثانية: استهلاك كل مادة
     const materialsPage =
       '<article class="feed-pdf-page">' +
-      reportHeader(data.date, "INDIVIDUAL RAW MATERIAL CONSUMPTION") +
+      reportHeader(data.date, "RAW MATERIAL CONSUMPTION FLOW") +
       '<section class="feed-pdf-section">' +
-      "<h2>استهلاك المواد الخام — حسب كل مادة</h2>" +
+      "<h2>استهلاك المواد الخام حسب المجموعة والمادة</h2>" +
       materialsDashboard(data.groups, data.consumption) +
       "</section>" +
       reportFooter(data.date) +

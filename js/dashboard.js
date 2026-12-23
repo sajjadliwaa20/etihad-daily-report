@@ -3423,11 +3423,30 @@ function allowSectionNavigation(sectionId) {
     section.style.display = "none";
   });
 
-  /* إظهار القسم المطلوب */
   const target = document.getElementById(sectionId);
 
   if (target) {
     target.style.display = "block";
+
+    if (
+      target.animate &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      target.animate(
+        [
+          {
+            opacity: 0.75,
+          },
+          {
+            opacity: 1,
+          },
+        ],
+        {
+          duration: 180,
+          easing: "ease-out",
+        },
+      );
+    }
   }
 
   /* =====================================================
@@ -3460,7 +3479,7 @@ function allowSectionNavigation(sectionId) {
 
   window.scrollTo({
     top: 0,
-    behavior: "smooth",
+    behavior: "instant",
   });
 }
 
