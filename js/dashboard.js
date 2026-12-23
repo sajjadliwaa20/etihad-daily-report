@@ -10317,3 +10317,128 @@ for (let line = 1; line <= 6; line++) {
 
 /* يبدأ فحص الحقول كل دقيقة */
 setInterval(refreshAllFieldStaleStyles, 60 * 1000);
+/* =====================================================
+   ETIHAD — SMART KPI MOTION
+   VERSION 1.0
+===================================================== */
+
+(() => {
+  "use strict";
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  const values = new Map();
+
+  const effects = new WeakMap();
+
+  let frame = 0;
+
+  /* قراءة القيمة الحالية */
+
+  const read = (element) => element.textContent.trim().replace(/,/g, "");
+
+  /* تحديث المؤشرات المتغيرة فقط */
+
+  function update() {
+    frame = 0;
+
+    for (const [element, oldValue] of values) {
+      const newValue = read(element);
+
+      if (oldValue === newValue) {
+        continue;
+      }
+
+      values.set(element, newValue);
+
+      /* تجاهل التغيرات الشكلية للأرقام */
+
+      if (!newValue || !oldValue || Number(oldValue) === Number(newValue)) {
+        continue;
+      }
+
+      /* تجاهل العناصر غير المعروضة */
+
+      if (
+        document.hidden ||
+        reduced.matches ||
+        !element.animate ||
+        !element.isConnected ||
+        !element.getClientRects().length
+      ) {
+        continue;
+      }
+
+      /* إيقاف التأثير السابق عند وصول قيمة أحدث */
+
+      effects.get(element)?.cancel();
+
+      const animation = element.animate(
+        [
+          {
+            opacity: 0.65,
+            backgroundColor: "rgba(53,190,135,0.20)",
+          },
+
+          {
+            opacity: 1,
+            backgroundColor: "transparent",
+          },
+        ],
+
+        {
+          duration: 360,
+          easing: "ease-out",
+        },
+      );
+
+      effects.set(element, animation);
+    }
+  }
+
+  /* تجميع التحديثات المتزامنة */
+
+  const watch = new MutationObserver(() => {
+    if (!frame) {
+      frame = requestAnimationFrame(update);
+    }
+  });
+
+  /* تحديد المؤشرات التي تتم مراقبتها */
+
+  function init() {
+    const selectors = [
+      ".feed-kpi-body strong",
+
+      ".flour-kpi-value strong",
+
+      ".sugar-stat strong",
+
+      "#feedRawTotal",
+
+      "#salesDashboardTotal",
+
+      ".feed-material-group-title strong",
+    ];
+
+    document.querySelectorAll(selectors.join(",")).forEach((element) => {
+      values.set(element, read(element));
+
+      watch.observe(element, {
+        childList: true,
+
+        characterData: true,
+
+        subtree: true,
+      });
+    });
+  }
+
+  /* تشغيل النظام */
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
+})();

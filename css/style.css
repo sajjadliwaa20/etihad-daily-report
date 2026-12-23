@@ -33999,34 +33999,147 @@ body:not(.dark-mode) .power-negative-btn {
 /* SUGAR QUALITY - DRYER FIELDS */
 
 .sugar-quality-dryer-fields {
-    margin: 12px 0 18px;
-    padding: 14px;
-    border: 1px solid rgba(128, 128, 128, 0.25);
-    border-radius: 12px;
+  margin: 12px 0 18px;
+  padding: 14px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 12px;
 }
 
 .sugar-quality-dryer-fields h3 {
-    font-size: 15px;
-    margin: 0 0 14px;
+  font-size: 15px;
+  margin: 0 0 14px;
 }
 
 .sugar-quality-dryer-grid {
-    display: grid;
-    grid-template-columns:
-        repeat(auto-fit, minmax(115px, 1fr));
-    gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 12px;
 }
 
 .sugar-quality-dryer-grid > label {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
 
 .sugar-quality-dryer-grid input {
-    width: 100%;
-    box-sizing: border-box;
-    text-align: center;
-    margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  margin: 0;
+}
+
+/* =====================================================
+   ETIHAD — SMOOTH INTERFACE
+   VERSION 1.0
+===================================================== */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* مؤشرات النسب والكميات */
+
+  .feed-material-bar span,
+  .sugar-progress-fill,
+  .flour-stock-command-progress-fill {
+    transition: width 360ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  /* حركة الأقسام القابلة للطي */
+
+  @supports (interpolate-size: allow-keywords) and
+    selector(details::details-content) {
+    details:is(
+        .feed-section-card,
+        .flour-section-card,
+        .oil-section-details,
+        .power-main-panel,
+        .water-station-card,
+        .feed-production-section
+      )::details-content {
+      interpolate-size: allow-keywords;
+
+      overflow: clip;
+
+      height: 0;
+
+      opacity: 0;
+
+      transition:
+        height 260ms ease,
+        opacity 200ms ease,
+        content-visibility 260ms allow-discrete;
+    }
+
+    /* حالة الفتح */
+
+    details:is(
+        .feed-section-card,
+        .flour-section-card,
+        .oil-section-details,
+        .power-main-panel,
+        .water-station-card,
+        .feed-production-section
+      )[open]::details-content {
+      height: auto;
+
+      opacity: 1;
+    }
+
+    /* منع تداخل الحركات القديمة */
+
+    details:is(.flour-section-card, .oil-section-details) > .details-content {
+      animation: none !important;
+    }
+  }
+}
+
+/* احترام إعدادات تقليل الحركة */
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-material-bar span,
+  .sugar-progress-fill,
+  .flour-stock-command-progress-fill,
+  details > .details-content {
+    transition: none !important;
+
+    animation: none !important;
+  }
+}
+
+/* =====================================================
+   ETIHAD — KPI CARD INTERACTIONS
+===================================================== */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .feed-kpi-card,
+  .flour-kpi-card,
+  .sugar-stat {
+    transition:
+      transform 220ms ease,
+      box-shadow 220ms ease,
+      border-color 220ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .feed-kpi-card:hover,
+    .flour-kpi-card:hover,
+    .sugar-stat:hover {
+      transform: translateY(-3px);
+
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+
+      border-color: rgba(55, 184, 120, 0.35);
+    }
+  }
+
+  .feed-kpi-body strong,
+  .flour-kpi-value strong,
+  .sugar-stat strong,
+  #feedRawTotal,
+  #salesDashboardTotal,
+  .feed-material-group-title strong {
+    border-radius: 6px;
+
+    font-variant-numeric: tabular-nums;
+  }
 }

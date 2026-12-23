@@ -15470,9 +15470,11 @@ function updateFeedDashboardKPIs() {
         ) || 0;
 
 
-    const consumption =
+        const consumption =
         Number(
-            document.getElementById("feedRawTotal")?.textContent
+            document.getElementById("feedRawTotal")
+                ?.textContent
+                ?.replace(/,/g, "")
         ) || 0;
 
 
@@ -21870,135 +21872,6 @@ document.addEventListener("DOMContentLoaded", function () {
     updateSugarTank();
 });
 
-/* =========================================================
-   SMOOTH DETAILS OPEN / CLOSE
-========================================================= */
-
-document.addEventListener("DOMContentLoaded", () => {
-
-    const detailsList = document.querySelectorAll(
-        "#oil .oil-section-details"
-    );
-
-    detailsList.forEach(details => {
-
-        const summary = details.querySelector(":scope > summary");
-        const content = details.querySelector(
-            ":scope > .details-content"
-        );
-
-        if (!summary || !content) return;
-
-        let isAnimating = false;
-
-        summary.addEventListener("click", event => {
-
-            event.preventDefault();
-
-            if (isAnimating) return;
-
-            isAnimating = true;
-
-            const isOpen = details.hasAttribute("open");
-
-            if (isOpen) {
-
-                /* =========================
-                   CLOSE
-                ========================= */
-
-                const startHeight = content.scrollHeight;
-
-                content.style.height = startHeight + "px";
-                content.style.overflow = "hidden";
-
-                requestAnimationFrame(() => {
-
-                    content.style.transition =
-                        "height 0.35s cubic-bezier(.4,0,.2,1), opacity 0.25s ease";
-
-                    content.style.height = "0px";
-                    content.style.opacity = "0";
-                    content.style.paddingTop = "0";
-                    content.style.paddingBottom = "0";
-                });
-
-                content.addEventListener(
-                    "transitionend",
-                    function handler(e) {
-
-                        if (e.propertyName !== "height") return;
-
-                        details.removeAttribute("open");
-
-                        content.style.height = "";
-                        content.style.opacity = "";
-                        content.style.overflow = "";
-                        content.style.transition = "";
-                        content.style.paddingTop = "";
-                        content.style.paddingBottom = "";
-
-                        isAnimating = false;
-
-                        content.removeEventListener(
-                            "transitionend",
-                            handler
-                        );
-                    }
-                );
-
-            } else {
-
-                /* =========================
-                   OPEN
-                ========================= */
-
-                details.setAttribute("open", "");
-
-                content.style.height = "0px";
-                content.style.opacity = "0";
-                content.style.overflow = "hidden";
-                content.style.paddingTop = "0";
-                content.style.paddingBottom = "0";
-
-                requestAnimationFrame(() => {
-
-                    const targetHeight = content.scrollHeight;
-
-                    content.style.transition =
-                        "height 0.35s cubic-bezier(.4,0,.2,1), opacity 0.25s ease";
-
-                    content.style.height =
-                        targetHeight + "px";
-
-                    content.style.opacity = "1";
-
-                    content.style.paddingTop = "14px";
-                    content.style.paddingBottom = "0";
-                });
-
-                content.addEventListener(
-                    "transitionend",
-                    function handler(e) {
-
-                        if (e.propertyName !== "height") return;
-
-                        content.style.height = "auto";
-                        content.style.overflow = "";
-                        content.style.transition = "";
-
-                        isAnimating = false;
-
-                        content.removeEventListener(
-                            "transitionend",
-                            handler
-                        );
-                    }
-                );
-            }
-        });
-    });
-});
 /* =========================================================
    📊 SALES EXECUTIVE DASHBOARD
    Live Dashboard + Historical Comparison
