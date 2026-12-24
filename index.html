@@ -2183,152 +2183,179 @@
 
             </thead>
 
-            <tbody>
+           <tbody>
 
-              <tr>
+  <!-- كسبة فول الصويا -->
+  <tr>
+    <td>🫘 كسبة فول الصويا</td>
 
-                <td>
-                  🌽 الذرة
-                </td>
+    <td colspan="2" class="not-applicable">—</td>
 
-                <td>
+    <td>
+      <input
+        id="feed_sales_soybean"
+        data-save
+        inputmode="decimal"
+        step="any"
+        oninput="
+          updateFeedSalesTotal();
+          saveSalesField(this.id, 'feed');
+        "
+      />
+    </td>
+  </tr>
 
-                  <input
-                    id="feed_sales_corn"
-                    data-save
-                    step="any"
-                    oninput="
-                      updateFeedSalesTotal();
-                      saveSalesField('feed_sales_corn', 'feed');
-                    "
-                  />
+  <!-- الأعلاف -->
+  <tr>
+    <td>🐄 الأعلاف</td>
 
-                </td>
+    <td>
+      <input
+        id="feed_sales_feed_agents"
+        data-save
+        inputmode="decimal"
+        step="any"
+        oninput="
+          updateFeedSalesTotal();
+          saveSalesField(this.id, 'feed');
+        "
+      />
+    </td>
 
-                <td class="not-applicable">—</td>
+    <td>
+      <input
+        id="feed_sales_feed_sahara"
+        data-save
+        inputmode="decimal"
+        step="any"
+        oninput="
+          updateFeedSalesTotal();
+          saveSalesField(this.id, 'feed');
+        "
+      />
+    </td>
 
-                <td class="not-applicable">—</td>
+    <td>
+      <input id="feed_sales_feed_total" readonly />
+    </td>
+  </tr>
 
-              </tr>
+  <!-- حبوب الذرة الصفراء -->
+  <tr>
+    <td>🌽 حبوب الذرة الصفراء</td>
 
-              <tr>
+    <td colspan="2" class="not-applicable">—</td>
 
-                <td>
-                  🫘 كسبة الصويا
-                </td>
+    <td>
+      <input
+        id="feed_sales_corn"
+        data-save
+        inputmode="decimal"
+        step="any"
+        oninput="
+          updateFeedSalesTotal();
+          saveSalesField(this.id, 'feed');
+        "
+      />
+    </td>
+  </tr>
 
-                <td>
+  <!-- قشور الصويا -->
+  <tr>
+    <td>🌿 قشور الصويا</td>
 
-                  <input
-                    id="feed_sales_soybean"
-                    data-save
-                    step="any"
-                    oninput="
-                      updateFeedSalesTotal();
-                      saveSalesField('feed_sales_soybean', 'feed');
-                    "
-                  />
+    <td colspan="2" class="not-applicable">—</td>
 
-                </td>
+    <td>
+      <input
+        id="feed_sales_soy_hulls"
+        data-save
+        inputmode="decimal"
+        step="any"
+        oninput="
+          updateFeedSalesTotal();
+          saveSalesField(this.id, 'feed');
+        "
+      />
+    </td>
+  </tr>
 
-                <td class="not-applicable">—</td>
+  <!-- زيت الصويا الخام -->
+  <tr>
+    <td>🛢️ زيت الصويا الخام</td>
 
-                <td class="not-applicable">—</td>
+    <td colspan="2" class="not-applicable">—</td>
 
-              </tr>
+    <td>
+      <input
+        id="feed_sales_crude_soy_oil"
+        data-save
+        inputmode="decimal"
+        step="any"
+        oninput="
+          updateFeedSalesTotal();
+          saveSalesField(this.id, 'feed');
+        "
+      />
+    </td>
+  </tr>
 
-              <tr>
+  <!-- البريمكس -->
+  <tr>
+    <td>🧪 البريمكس</td>
 
-                <td>
-                  🐄 الأعلاف
-                </td>
+    <td>
+      <input
+        id="feed_sales_premix_agents"
+        data-save
+        inputmode="decimal"
+        step="any"
+        oninput="
+          updateFeedSalesTotal();
+          saveSalesField(this.id, 'feed');
+        "
+      />
+    </td>
 
-                <td>
+    <td>
+      <input
+        id="feed_sales_premix_sahara"
+        data-save
+        inputmode="decimal"
+        step="any"
+        oninput="
+          updateFeedSalesTotal();
+          saveSalesField(this.id, 'feed');
+        "
+      />
+    </td>
 
-                  <input
-                    id="feed_sales_feed_agents"
-                    data-save
-                    step="any"
-                    oninput="
-                      updateFeedSalesTotal();
-                      saveSalesField('feed_sales_feed_agents', 'feed');
-                    "
-                  />
+    <td>
+      <input id="feed_sales_premix_total" readonly />
+    </td>
+  </tr>
 
-                </td>
+  <!-- المنتجات الثانوية -->
+  <tr>
+    <td>📦 المنتجات الثانوية</td>
 
-                <td>
+    <td colspan="2" class="not-applicable">—</td>
 
-                  <input
-                    id="feed_sales_feed_sahara"
-                    data-save
-                    step="any"
-                    oninput="
-                      updateFeedSalesTotal();
-                      saveSalesField('feed_sales_feed_sahara', 'feed');
-                    "
-                  />
+    <td>
+      <input
+        id="feed_sales_byproducts"
+        data-save
+        inputmode="decimal"
+        step="any"
+        oninput="
+          updateFeedSalesTotal();
+          saveSalesField(this.id, 'feed');
+        "
+      />
+    </td>
+  </tr>
 
-                </td>
-
-                <td>
-
-                  <input
-                    id="feed_sales_feed_total"
-                    readonly
-                  />
-
-                </td>
-
-              </tr>
-
-
-              <tr>
-
-                <td>
-                  🧪 البريمكس
-                </td>
-
-                <td>
-
-                  <input
-                    id="feed_sales_premix_agents"
-                    data-save
-                    step="any"
-                    oninput="
-                      updateFeedSalesTotal();
-                      saveSalesField('feed_sales_premix_agents', 'feed');
-                    "
-                  />
-
-                </td>
-
-                <td>
-
-                  <input
-                    id="feed_sales_premix_sahara"
-                    data-save
-                    step="any"
-                    oninput="
-                      updateFeedSalesTotal();
-                      saveSalesField('feed_sales_premix_sahara', 'feed');
-                    "
-                  />
-
-                </td>
-
-                <td>
-
-                  <input
-                    id="feed_sales_premix_total"
-                    readonly
-                  />
-
-                </td>
-
-              </tr>
-
-            </tbody>
+</tbody>
 
 
             <tfoot>
@@ -16286,52 +16313,44 @@ function updateFeedConsumptionWheel(
       }
 
       function updateFeedSalesTotal() {
-        let corn =
-          parseFloat(document.getElementById("feed_sales_corn")?.value) || 0;
 
-        let soybean =
-          parseFloat(document.getElementById("feed_sales_soybean")?.value) || 0;
+  const field = k =>
+    document.getElementById("feed_sales_" + k);
 
-        let feedAgents =
-          parseFloat(
-            document.getElementById("feed_sales_feed_agents")?.value,
-          ) || 0;
+  // الحساب بالكيلوغرام لضمان الدقة
+  const kg = k =>
+    Math.round(salesNumber(field(k).value) * 1000);
 
-        let feedSahara =
-          parseFloat(
-            document.getElementById("feed_sales_feed_sahara")?.value,
-          ) || 0;
+  // مجموع الأعلاف
+  const feed =
+    kg("feed_agents") +
+    kg("feed_sahara");
 
-        let premixAgents =
-          parseFloat(
-            document.getElementById("feed_sales_premix_agents")?.value,
-          ) || 0;
+  // مجموع البريمكس
+  const premix =
+    kg("premix_agents") +
+    kg("premix_sahara");
 
-        let premixSahara =
-          parseFloat(
-            document.getElementById("feed_sales_premix_sahara")?.value,
-          ) || 0;
+  // إجمالي الأصناف السبعة
+  const total =
+    feed +
+    premix +
+    kg("soybean") +
+    kg("corn") +
+    kg("soy_hulls") +
+    kg("crude_soy_oil") +
+    kg("byproducts");
 
-        // مجموع الأعلاف
-        let feedTotal = feedAgents + feedSahara;
+  field("feed_total").value =
+    (feed / 1000).toFixed(3);
 
-        document.getElementById("feed_sales_feed_total").value =
-          feedTotal.toFixed(2);
-        saveSalesField("feed_sales_feed_total", "feed");
+  field("premix_total").value =
+    (premix / 1000).toFixed(3);
 
-        // مجموع البريمكس
-        let premixTotal = premixAgents + premixSahara;
+  field("total").value =
+    (total / 1000).toFixed(3);
 
-        document.getElementById("feed_sales_premix_total").value =
-          premixTotal.toFixed(2);
-        saveSalesField("feed_sales_premix_total", "feed");
-        // إجمالي المبيعات
-        let total = corn + soybean + feedTotal + premixTotal;
-
-        document.getElementById("feed_sales_total").value = total.toFixed(2);
-
-        saveSalesField("feed_sales_total", "feed");
-      }
+}
 
 function updateBlackOilStockTotals() {
 
@@ -18772,12 +18791,15 @@ const currentFieldNames = new Set(
 const salesFieldIds =
   factory === "feed"
     ? [
-        "feed_sales_corn",
         "feed_sales_soybean",
-        "feed_sales_feed_agents",
-        "feed_sales_feed_sahara",
-        "feed_sales_premix_agents",
-        "feed_sales_premix_sahara"
+"feed_sales_feed_agents",
+"feed_sales_feed_sahara",
+"feed_sales_corn",
+"feed_sales_soy_hulls",
+"feed_sales_crude_soy_oil",
+"feed_sales_premix_agents",
+"feed_sales_premix_sahara",
+"feed_sales_byproducts"
       ]
     : factory === "oil"
     ? [
@@ -19621,6 +19643,9 @@ iraqeti: "📦 رصيد الحنطة العراقية - الشركة",
         feed_sales_soybean: "مبيعات كسبة الصويا",
         feed_sales_feed: "مبيعات الأعلاف",
         feed_sales_premix: "مبيعات البريمكس",
+        feed_sales_soy_hulls: "مبيعات قشور الصويا",
+feed_sales_crude_soy_oil: "مبيعات زيت الصويا الخام",
+feed_sales_byproducts: "مبيعات المنتجات الثانوية",
 
         // ==========================
         // موقف النفط الأسود
@@ -19767,6 +19792,9 @@ iraqeti: "📦 رصيد الحنطة العراقية - الشركة",
         feed_sales_soybean: "💰 مبيعات كسبة الصويا",
         feed_sales_feed: "💰 مبيعات الأعلاف",
         feed_sales_premix: "💰 مبيعات البريمكس",
+        feed_sales_soy_hulls: "💰 مبيعات قشور الصويا",
+feed_sales_crude_soy_oil: "💰 مبيعات زيت الصويا الخام",
+feed_sales_byproducts: "💰 مبيعات المنتجات الثانوية",
 
         /* ⚙️ التشغيل */
 
@@ -21981,12 +22009,15 @@ salesFields: [
       icon: "🐄",
 
       salesFields: [
-        "feed_sales_corn",
         "feed_sales_soybean",
-        "feed_sales_feed_agents",
-        "feed_sales_feed_sahara",
-        "feed_sales_premix_agents",
-        "feed_sales_premix_sahara"
+"feed_sales_feed_agents",
+"feed_sales_feed_sahara",
+"feed_sales_corn",
+"feed_sales_soy_hulls",
+"feed_sales_crude_soy_oil",
+"feed_sales_premix_agents",
+"feed_sales_premix_sahara",
+"feed_sales_byproducts"
       ],
 
       stockIds: []
@@ -22488,7 +22519,12 @@ console.log("DEBUG - Oil dashboard total:", oil);
     if (valueEl) {
 
       valueEl.textContent =
-        formatSalesNumber(value);
+  name === "Feed"
+    ? value.toLocaleString("en-US", {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3
+      })
+    : formatSalesNumber(value);
 
     }
 
@@ -23983,7 +24019,10 @@ function findPreviousFactorySalesValue(
       "#feed_sales_feed_agents",
       "#feed_sales_feed_sahara",
       "#feed_sales_premix_agents",
-      "#feed_sales_premix_sahara"
+      "#feed_sales_premix_sahara",
+"#feed_sales_soy_hulls",
+"#feed_sales_crude_soy_oil",
+"#feed_sales_byproducts"
 
     ];
 
