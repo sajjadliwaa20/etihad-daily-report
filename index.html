@@ -16317,9 +16317,17 @@ function updateFeedConsumptionWheel(
   const field = k =>
     document.getElementById("feed_sales_" + k);
 
-  // الحساب بالكيلوغرام لضمان الدقة
-  const kg = k =>
-    Math.round(salesNumber(field(k).value) * 1000);
+const kg = k => {
+  const value = field(k)?.value || "0";
+
+  const number = parseFloat(
+    String(value).replace(/,/g, "").trim()
+  );
+
+  return Math.round(
+    (Number.isFinite(number) ? number : 0) * 1000
+  );
+};
 
   // مجموع الأعلاف
   const feed =
