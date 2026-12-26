@@ -1992,7 +1992,7 @@ async function applyPermissions() {
 
   window.currentUserRole = role;
   window.currentUserSubsection = subsection;
-
+  window.dispatchEvent(new Event("oil-role-ready"));
   // ========================================
   // LEGAL AFFAIRS PERMISSIONS
   // ========================================

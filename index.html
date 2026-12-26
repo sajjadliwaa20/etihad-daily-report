@@ -6375,7 +6375,39 @@ PKF
     </div>
 
 </div>
+<div style="
+  display:flex;
+  justify-content:flex-end;
+  margin:14px 0;
+">
 
+  <button
+    type="button"
+    id="oilPdfBtn"
+    hidden
+    onclick="exportOilReportPDF()"
+    style="
+      align-items:center;
+      justify-content:center;
+      gap:8px;
+      background:linear-gradient(
+        135deg,#145c46,#103d32
+      );
+      color:white;
+      border:1px solid #39846b;
+      border-radius:12px;
+      padding:12px 24px;
+      font-family:inherit;
+      font-weight:700;
+      font-size:15px;
+      cursor:pointer;
+      box-shadow:0 4px 12px #0002;
+    "
+  >
+    📄 تصدير تقرير الزيت PDF
+  </button>
+
+</div>
 <div id="reminders-oil" class="section-reminders" hidden></div>
 
         <!-- أرصدة الخام -->
@@ -21086,6 +21118,7 @@ const value = field.value;
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="js/feed-pdf-export.js"></script>
+<script src="js/oil-pdf-export.js"></script>
 
 <script src="js/legal.js"></script>
 
