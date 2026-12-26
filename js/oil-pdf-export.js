@@ -592,7 +592,9 @@
     // =====================================================
 
     label(
-      "المجاميع حسب المدخلات المحفوظة فقط   •   — تعني عدم توفر قراءة   •   المبيعات للمعبّأ دون السائب والمارغرين",
+      rows.some((r) => r.carried)
+        ? "مسودة • تشمل قيماً من أيام سابقة • المبيعات للمعبأ فقط"
+        : "بيانات التاريخ المحدد • المبيعات للمعبأ فقط",
 
       600,
       1650,
@@ -711,6 +713,45 @@
       if (error) {
         throw Error("تعذر تحميل بيانات الزيت. تحقق من الاتصال والصلاحيات.");
       }
+
+      // دمج البيانات الموروثة الظاهرة في الموقع
+
+      const carried = window.oilCarry;
+
+      if (carried?.key === key && !window.isHistoricalEditMode) {
+        const saved = new Set(data.map((r) => r.field_name));
+
+        for (const row of carried.rows) {
+          const el = document.getElementById(row.field_name);
+
+          const value = String(row.field_value ?? "").trim();
+
+          if (!value || saved.has(row.field_name)) {
+            continue;
+          }
+
+          if (!el?.closest("#oil") || el.value.trim() !== value) {
+            continue;
+          }
+
+          if (window.dailyReportDirtyFields?.has(el.id)) {
+            continue;
+          }
+
+          data.push({
+            ...row,
+            carried: true,
+          });
+        }
+      }
+
+      console.log("OIL PDF DATA:", {
+        reportDate: key,
+
+        totalFields: data.length,
+
+        inheritedFields: data.filter((r) => r.carried).length,
+      });
 
       // التأكد من وجود بيانات
 

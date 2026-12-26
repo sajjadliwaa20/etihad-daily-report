@@ -18986,6 +18986,23 @@ const rowsToApply = [
   ...currentRows,
   ...inheritedRows
 ];
+// الاحتفاظ ببيانات الزيت الموروثة لتقرير PDF
+
+if (factory === "oil") {
+
+  window.oilCarry = {
+
+    key: reportDate,
+
+    rows: inheritedRows.map(row => ({
+      field_name: row.field_name,
+      field_value: row.field_value,
+      report_date: row.report_date
+    }))
+
+  };
+
+}
 if (sugarQualityAccount) {
 
   const loadedIds = new Set(
